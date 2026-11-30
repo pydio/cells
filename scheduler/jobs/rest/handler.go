@@ -189,7 +189,7 @@ func assertCanControlJob(claims claim.Claims, job *jobs.Job) error {
 		return nil
 	}
 	if job == nil || job.GetOwner() == "" || job.GetOwner() != claims.Name {
-		return errors.WithMessage(errors.StatusForbidden, "you are not allowed to control this job")
+		return errors.WithMessage(errors.StatusNotFound, "job not found")
 	}
 	return nil
 }
