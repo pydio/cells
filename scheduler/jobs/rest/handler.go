@@ -148,8 +148,6 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 	ctx := req.Request.Context()
 
 	claims, _ := claim.FromContext(ctx)
-	// Older clients send only TaskId for task controls. Resolve its owning job
-	// from stored tasks before checking ownership or dispatching the command.
 	if cmd.JobId == "" && cmd.TaskId != "" {
 		stream, err := jobsc.JobServiceClient(ctx).ListTasks(ctx, &jobs.ListTasksRequest{Status: jobs.TaskStatus_Any})
 		if err := commons.ForEach(stream, err, func(resp *jobs.ListTasksResponse) error {
