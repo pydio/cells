@@ -38,9 +38,18 @@ var (
 	davRouter nodes.Handler
 )
 
+func davRouterOptions() []nodes.Option {
+	return []nodes.Option{
+		nodes.WithReadEventsLogging(),
+		nodes.WithAuditEventsLogging(),
+		nodes.WithSynchronousCaching(),
+		nodes.WithSynchronousTasks(),
+	}
+}
+
 func RouterWithOptionalPrefix(runtime context.Context, s ...string) nodes.Handler {
 	if davRouter == nil {
-		davRouter = compose.PathClient(nodes.WithAuditEventsLogging(), nodes.WithSynchronousCaching(), nodes.WithSynchronousTasks())
+		davRouter = compose.PathClient(davRouterOptions()...)
 	}
 	if len(s) == 0 {
 		return davRouter
