@@ -148,19 +148,8 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 	ctx := req.Request.Context()
 
 	claims, _ := claim.FromContext(ctx)
-	if cmd.JobId == "" && cmd.TaskId != "" {
-		stream, err := jobsc.JobServiceClient(ctx).ListTasks(ctx, &jobs.ListTasksRequest{Status: jobs.TaskStatus_Any})
-		if err := commons.ForEach(stream, err, func(resp *jobs.ListTasksResponse) error {
-			if task := resp.GetTask(); task.GetID() == cmd.TaskId {
-				cmd.JobId = task.GetJobID()
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
-		if cmd.JobId == "" {
-			return errors.WithMessage(errors.StatusNotFound, "cannot resolve the job for this task")
-		}
+	if cmd.JobId == "" {
+		return errors.WithMessage(errors.StatusBadRequest, "JobId is required")
 	}
 	jobResp, err := jobsc.JobServiceClient(ctx).GetJob(ctx, &jobs.GetJobRequest{JobID: cmd.JobId})
 	if err != nil {

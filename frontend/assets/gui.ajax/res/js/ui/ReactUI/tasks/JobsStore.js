@@ -191,9 +191,7 @@ class JobsStore extends Observable {
         let cmd = new JobsCtrlCommand();
         cmd.Cmd = JobsCommand.constructFromObject(status);
         cmd.TaskId = task.ID;
-        if(status === 'Delete'){
-            cmd.JobId = task.JobID;
-        }
+        cmd.JobId = task.JobID;
         return api.userControlJob(cmd).then(()=>{
             if (status === 'Delete') {
                 this.notify('tasks_updated', task.JobID);
