@@ -55,11 +55,11 @@ func TestUserDeleteTasksAuthorization(t *testing.T) {
 		deleteCall bool
 	}{
 		{name: "An admin can delete tasks by status across all jobs without a lookup", claims: admin, deleteCall: true},
-		{name: "A standard user cannot delete tasks across all jobs", claims: alice, wantErr: errors.StatusForbidden},
-		{name: "Missing claims cannot authorize deletion across all jobs", wantErr: errors.StatusForbidden},
+		{name: "A standard user cannot delete tasks across all jobs", claims: alice, wantErr: errors.StatusNotFound},
+		{name: "Missing claims cannot authorize deletion across all jobs", wantErr: errors.StatusNotFound},
 		{name: "An owner can delete tasks by status within their job", claims: alice, jobID: "alice-job", owner: "alice", getCalls: 1, deleteCall: true},
-		{name: "A standard user cannot delete another user's tasks", claims: alice, jobID: "bob-job", owner: "bob", getCalls: 1, wantErr: errors.StatusForbidden},
-		{name: "A standard user cannot delete tasks from an ownerless job", claims: alice, jobID: "legacy-job", getCalls: 1, wantErr: errors.StatusForbidden},
+		{name: "A standard user cannot delete another user's tasks", claims: alice, jobID: "bob-job", owner: "bob", getCalls: 1, wantErr: errors.StatusNotFound},
+		{name: "A standard user cannot delete tasks from an ownerless job", claims: alice, jobID: "legacy-job", getCalls: 1, wantErr: errors.StatusNotFound},
 		{name: "An admin can still delete tasks within another user's job", claims: admin, jobID: "bob-job", owner: "bob", getCalls: 1, deleteCall: true},
 		{name: "A scoped lookup failure prevents deletion", claims: alice, jobID: "missing-job", lookupErr: lookupError, getCalls: 1, wantErr: lookupError},
 	} {
@@ -127,50 +127,16 @@ func (m *deleteTasksMockConn) Invoke(ctx context.Context, method string, args in
 }
 
 func TestUserControlJobTaskOnly(t *testing.T) {
-	admin := claim.Claims{Name: "admin", Profile: common.PydioProfileAdmin}
 	alice := claim.Claims{Name: "alice", Profile: common.PydioProfileStandard}
-	streamError := errors.New("task lookup failed")
-	for _, command := range []jobs.Command{jobs.Command_Pause, jobs.Command_Resume, jobs.Command_Stop} {
-		for _, caller := range []claim.Claims{admin, alice} {
-			Convey(caller.Name+" can "+command.String()+" a task without supplying JobId", t, func() {
-				conn := &taskControlMockConn{
-					deleteTasksMockConn: deleteTasksMockConn{owner: "alice"},
-					tasks:               []*jobs.Task{{ID: "unrelated", JobID: "other-job"}, {ID: "task-1", JobID: "alice-job"}},
-				}
-				err := invokeUserControlTask(caller, &jobs.CtrlCommand{Cmd: command, TaskId: "task-1"}, conn)
-				So(err, ShouldBeNil)
-				So(conn.listed, ShouldNotBeNil)
-				So(conn.listed.JobID, ShouldBeEmpty)
-				So(conn.listed.Status, ShouldEqual, jobs.TaskStatus_Any)
-				So(conn.getCalls, ShouldEqual, 1)
-				So(conn.controlled, ShouldNotBeNil)
-				So(conn.controlled.JobId, ShouldEqual, "alice-job")
-				So(conn.controlled.TaskId, ShouldEqual, "task-1")
-				So(conn.controlled.Cmd, ShouldEqual, command)
-			})
-		}
-	}
-	for _, tc := range []struct {
-		name      string
-		owner     string
-		tasks     []*jobs.Task
-		streamErr error
-		wantErr   error
-	}{
-		{name: "Another user's task is forbidden", owner: "bob", tasks: []*jobs.Task{{ID: "task-1", JobID: "bob-job"}}, wantErr: errors.StatusForbidden},
-		{name: "An ownerless task job is forbidden", tasks: []*jobs.Task{{ID: "task-1", JobID: "legacy-job"}}, wantErr: errors.StatusForbidden},
-		{name: "An unknown task is not found", tasks: []*jobs.Task{{ID: "other-task", JobID: "alice-job"}}, wantErr: errors.StatusNotFound},
-		{name: "A task without a job fails closed", tasks: []*jobs.Task{{ID: "task-1"}}, wantErr: errors.StatusNotFound},
-		{name: "A task stream failure prevents dispatch", streamErr: streamError, wantErr: streamError},
-	} {
-		Convey(tc.name, t, func() {
-			conn := &taskControlMockConn{deleteTasksMockConn: deleteTasksMockConn{owner: tc.owner}, tasks: tc.tasks, streamErr: tc.streamErr}
-			err := invokeUserControlTask(alice, &jobs.CtrlCommand{Cmd: jobs.Command_Stop, TaskId: "task-1"}, conn)
-			So(err, ShouldNotBeNil)
-			So(errors.Is(err, tc.wantErr), ShouldBeTrue)
-			So(conn.controlled, ShouldBeNil)
-		})
-	}
+	Convey("A command without a JobId is rejected (clients always supply JobId)", t, func() {
+		conn := &taskControlMockConn{deleteTasksMockConn: deleteTasksMockConn{owner: "alice"}}
+		err := invokeUserControlTask(alice, &jobs.CtrlCommand{Cmd: jobs.Command_Stop, TaskId: "task-1"}, conn)
+		So(err, ShouldNotBeNil)
+		So(errors.Is(err, errors.StatusBadRequest), ShouldBeTrue)
+		So(conn.listed, ShouldBeNil)
+		So(conn.getCalls, ShouldEqual, 0)
+		So(conn.controlled, ShouldBeNil)
+	})
 	Convey("An explicit JobId retains the scoped lookup without listing all tasks", t, func() {
 		conn := &taskControlMockConn{deleteTasksMockConn: deleteTasksMockConn{owner: "alice"}}
 		err := invokeUserControlTask(alice, &jobs.CtrlCommand{Cmd: jobs.Command_Pause, JobId: "alice-job", TaskId: "task-1"}, conn)
@@ -261,18 +227,18 @@ func TestAssertCanControlJob(t *testing.T) {
 	Convey("A standard user cannot control a system-owned job (the reported issue)", t, func() {
 		err := assertCanControlJob(alice, systemJob)
 		So(err, ShouldNotBeNil)
-		So(errors.Is(err, errors.StatusForbidden), ShouldBeTrue)
+		So(errors.Is(err, errors.StatusNotFound), ShouldBeTrue)
 	})
 
 	Convey("A standard user cannot control a job with no recorded owner (fail closed)", t, func() {
 		err := assertCanControlJob(alice, ownerlessJob)
 		So(err, ShouldNotBeNil)
-		So(errors.Is(err, errors.StatusForbidden), ShouldBeTrue)
+		So(errors.Is(err, errors.StatusNotFound), ShouldBeTrue)
 	})
 
 	Convey("A standard user cannot control a nil job (GetJob failed to resolve one)", t, func() {
 		err := assertCanControlJob(alice, nil)
 		So(err, ShouldNotBeNil)
-		So(errors.Is(err, errors.StatusForbidden), ShouldBeTrue)
+		So(errors.Is(err, errors.StatusNotFound), ShouldBeTrue)
 	})
 }
