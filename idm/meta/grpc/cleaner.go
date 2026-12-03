@@ -48,31 +48,37 @@ func HandleClean(ctx context.Context, msg *idm.ChangeEvent, srvName string) erro
 		return err
 	}
 
-	go func() {
-		searchUserMetaAny, err := anypb.New(&idm.SearchUserMetaRequest{
-			Namespace: meta.ReservedNamespaceBookmark,
-		})
-		if err != nil {
-			return
-		}
-
-		query := &pbservice.Query{
-			SubQueries: []*anypb.Any{
-				searchUserMetaAny,
-			},
-		}
-
-		// Remove user bookmarks
-		metas, e := dao.Search(ctx, query)
-		if e != nil || len(metas) == 0 {
-			return
-		}
-		ctx = runtime.WithServiceName(ctx, srvName)
-		log.Logger(ctx).Info(fmt.Sprintf("Cleaning %d bookmarks for user %s", len(metas), msg.User.Login))
-		for _, m := range metas {
-			dao.Del(ctx, m)
-		}
-	}()
+	go cleanBookmarks(runtime.WithServiceName(ctx, srvName), dao, msg.User)
 
 	return nil
+}
+
+func cleanBookmarks(ctx context.Context, dao meta.DAO, user *idm.User) {
+	// An empty owner is an unfiltered query, never a safe cleanup target.
+	if user.GetUuid() == "" {
+		return
+	}
+	searchUserMetaAny, err := anypb.New(&idm.SearchUserMetaRequest{
+		Namespace:            meta.ReservedNamespaceBookmark,
+		ResourceSubjectOwner: user.Uuid,
+	})
+	if err != nil {
+		return
+	}
+
+	query := &pbservice.Query{
+		SubQueries: []*anypb.Any{
+			searchUserMetaAny,
+		},
+	}
+
+	// Remove user bookmarks
+	metas, e := dao.Search(ctx, query)
+	if e != nil || len(metas) == 0 {
+		return
+	}
+	log.Logger(ctx).Info(fmt.Sprintf("Cleaning %d bookmarks for user %s", len(metas), user.Login))
+	for _, m := range metas {
+		dao.Del(ctx, m)
+	}
 }

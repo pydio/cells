@@ -31,6 +31,7 @@ import (
 
 	"github.com/pydio/cells/v5/common"
 	"github.com/pydio/cells/v5/common/auth"
+	"github.com/pydio/cells/v5/common/auth/claim"
 	"github.com/pydio/cells/v5/common/client/commons"
 	"github.com/pydio/cells/v5/common/errors"
 	"github.com/pydio/cells/v5/common/nodes/compose"
@@ -367,6 +368,26 @@ func (s *UserMetaHandler) DeleteUserMetaTags(req *restful.Request, rsp *restful.
 }
 
 func (s *UserMetaHandler) PerformSearchMetaRequest(ctx context.Context, request *idm.SearchUserMetaRequest) (*rest.UserMetaCollection, error) {
+	if request == nil {
+		return nil, errors.WithMessage(errors.StatusBadRequest, "missing metadata search request")
+	}
+	if request.Namespace != meta.ReservedNamespaceBookmark && len(request.NodeUuids) == 0 && len(request.MetaUuids) == 0 {
+		return nil, errors.WithMessage(errors.StatusBadRequest, "metadata searches require NodeUuids or MetaUuids")
+	}
+	for _, ids := range [][]string{request.NodeUuids, request.MetaUuids} {
+		for _, id := range ids {
+			if strings.TrimSpace(id) == "" {
+				return nil, errors.WithMessage(errors.StatusBadRequest, "metadata search identifiers must not be empty")
+			}
+		}
+	}
+	if request.Namespace == meta.ReservedNamespaceBookmark {
+		claims, ok := claim.FromContext(ctx)
+		if !ok || claims.Subject == "" {
+			return nil, errors.WithStack(errors.MissingClaims)
+		}
+		request.ResourceSubjectOwner = claims.Subject
+	}
 
 	subjects, e := auth.SubjectsForResourcePolicyQuery(ctx, nil)
 	if e != nil {
