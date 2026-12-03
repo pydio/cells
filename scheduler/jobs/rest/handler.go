@@ -170,7 +170,8 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 // assertCanControlJob verifies that the caller is allowed to issue a control/delete
 // command against job. Administrators can control any job. Non-admin users can only
 // control jobs they own: a job with no owner (legacy data, Owner == "") or an owner
-// that does not match the caller is rejected, as is a nil job (lookup failed to resolve).
+// that does not match the caller is rejected as not found (fail closed, no existence
+// disclosure), as is a nil job (lookup failed to resolve).
 func assertCanControlJob(claims claim.Claims, job *jobs.Job) error {
 	if claims.Profile == common.PydioProfileAdmin {
 		return nil
