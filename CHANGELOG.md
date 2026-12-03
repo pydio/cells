@@ -1,15 +1,16 @@
-# Changes between v5.1.0 and v5.1.1
+# Changes between v5.1.1 and v5.1.2
 
-[See Full Changelog](https://github.com/pydio/cells/compare/v5.1.0...v5.1.1)
+[See Full Changelog](https://github.com/pydio/cells/compare/v5.1.1...v5.1.2)
 
-- [#6b3e182](https://github.com/pydio/cells/commit/6b3e1825ce2732bcfc8e8b45e0f2c6f8b0c2859e): chore(mod): tidy cells-fuse
-- [#2175859](https://github.com/pydio/cells/commit/217585962972b0ba920a27c30d267921b2523ecf): chore(go): Update go tool chain to 1.27
-- [#333ed81](https://github.com/pydio/cells/commit/333ed81f90c8621bf6023b7092ac29950eb37011): build(deps): bump github.com/go-jose/go-jose/v4 from 4.1.4 to 4.1.6 (#1025)
-- [#93d2e7f](https://github.com/pydio/cells/commit/93d2e7fde50a4906712ecf189a61ab2cd81b95cd): Upgrade Go toolchain version
-- [#a5b0262](https://github.com/pydio/cells/commit/a5b026251c2e1c4190e10fca952c7fc0455d0f4e): fix: unit test fk constraint (#1023)
-- [#b99b957](https://github.com/pydio/cells/commit/b99b9577d0582a3fa7a23af44993bdaa6866aa1a): fix(idmtest): pass ctx to policy handler in policy stub (#1022)
-- [#92e3ca9](https://github.com/pydio/cells/commit/92e3ca9b2c6649e4b3a42466c1f2365a4454063d): fix: unit test json parsing assertion (#1021)
-- [#e552991](https://github.com/pydio/cells/commit/e55299191dcd5c01da3567c96a312b6d844e0947): fix(policy): fix concurrent map in policy dao (#1017) (#1013)
-- [#c96cdce](https://github.com/pydio/cells/commit/c96cdce578a4e9875f0179e8c715f5f26366b3ed): fix(policy): fix concurrent map in policy dao (#1017)
-- [#d7a2777](https://github.com/pydio/cells/commit/d7a27771e906d41d09db799080ef7c46f8c8fe78): Fix/wpb 29504 toggle tagcloud restricted values (#1015)
-- [#95a9ec7](https://github.com/pydio/cells/commit/95a9ec7d6289dd8dbd9439ee3b0f3f49b7572681): Sync: sourceEtags router option and metadata fixes for foreign-source imports (#1011)
+- [#01b3520](https://github.com/pydio/cells/commit/01b3520c97f7dd032df07da9dcf008592873212e): fix(tests): using 404 for failing unauth job control request (#1053)
+- [#a2a2e29](https://github.com/pydio/cells/commit/a2a2e29b2620aca6ad3172ed063e415f2123b75d): clean/job control (#1049)
+- [#bc9ef2f](https://github.com/pydio/cells/commit/bc9ef2fd33f6dc1755c17a14ca017d3cd99ff5d5): fix(dav): tenant-aware per-user lock stores and basic-auth cache (#1045)
+- [#ff99c8a](https://github.com/pydio/cells/commit/ff99c8ad639df5c840805a9011b4bf4a0733a192): clean/unused v5 (#1047)
+- [#b760080](https://github.com/pydio/cells/commit/b7600800f3ccc651c61d6b5b5e7bd6b4767ab036): chore(clean): lower log level, typo in config name for dav directory listing, enforce some checks on links/roles. (#1044)
+- [#2680306](https://github.com/pydio/cells/commit/2680306ab1b1b2b7327094a547d737c3b3b23c1d): chore(deps): bump tools to go27
+- [#e53f0ee](https://github.com/pydio/cells/commit/e53f0eec4e719903e67aff3b61a9be83d6c242ea): refactor(frontend): Use Nx to orchestrate frontend js build WPB-29975 (#1037)
+- [#5b7c1f6](https://github.com/pydio/cells/commit/5b7c1f6c447df787c22a6032b59d2ff16e7a2ac0): chore(nvm): bumb nodejs nvmrc version
+- [#4e5fe40](https://github.com/pydio/cells/commit/4e5fe40d73b621e98f4cb27317671189146d7731): fix: report incomplete bulk moves as failed WPB-29721 (#1030)
+- [#3989328](https://github.com/pydio/cells/commit/39893285cd8e4b1dd4266842191ff6599027e65f): fix(rename): Fix rename popover not appearing in "details" mode (table) WPB-29823 (#1031)
+- [#1188701](https://github.com/pydio/cells/commit/1188701da2e8c85317a5d82808b7132e838e80fa): Fix moves between two encrypted datasources losing data (#1028)
+- [#976018e](https://github.com/pydio/cells/commit/976018e2a599735dc623312e4a61fa5828b45e3a): fix(tests): remove unused test build faliure
