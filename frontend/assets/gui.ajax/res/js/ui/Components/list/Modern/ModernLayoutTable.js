@@ -22,12 +22,14 @@ import React, {useRef} from "react";
 import {useSortingColumns} from "./useSorting";
 import {ModernTableListEntry} from "./ModernTableListEntry";
 import {useFocusOnClick} from "./useFocusOnClick";
+import {useScrollToSelection} from "./useScrollToSelection";
 import CustomDragLayer from "./CustomDragLayer";
 
 const ModernLayoutTable = ({pydio, items, tableKeys, currentSortingInfo, handleSortChange, handleKeyDown, handleItemClick, handleItemDoubleClick, entryRenderIcon, tableEntryRenderCell, entryRenderActions, selection}) => {
 
     const ref = useRef()
     useFocusOnClick(ref)
+    useScrollToSelection(ref, selection, items)
     const {listColumns} = useSortingColumns({columns:tableKeys, sortingInfo:currentSortingInfo, onSortingInfoChanged:handleSortChange})
     const hasActions = !!entryRenderActions
 

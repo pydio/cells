@@ -52,7 +52,7 @@ const MainRouterWrapper = (pydio) => {
             const repo = list.get(active);
             const slug = repo ? repo.getSlug() : "";
             const prefix = repo && Repository.isInternal(repo.getId())?'':'ws-';
-            let uri = `/${prefix}${slug}${path.replace('%', '%25').replace('#','%23')}`;
+            let uri = `/${prefix}${slug}${path.replace(/%/g, '%25').replace(/#/g,'%23').replace(/\?/g,'%3F')}`;
             if(pydio.user && pydio.getContextNode() === searchNode && searchNode.getMetadata().get('search_values')) {
                 const values = encodeURIComponent(JSON.stringify(searchNode.getMetadata().get('search_values')));
                 uri += `?search=${values}`
@@ -63,16 +63,6 @@ const MainRouterWrapper = (pydio) => {
             } else {
                 browserHistory.push(uri)
             }
-        }
-
-        startObservers() {
-            pydio.getContextHolder().observe("context_changed", this.ctxObs);
-            pydio.getContextHolder().observe("repository_list_refreshed", this.ctxObs);
-        }
-
-        stopObservers() {
-            pydio.getContextHolder().stopObserving("context_changed", this.ctxObs);
-            pydio.getContextHolder().stopObserving("repository_list_refreshed", this.ctxObs);
         }
 
         render() {

@@ -22,7 +22,7 @@ import React, {Fragment, useEffect, useRef} from "react";
 import {ModernMasonryEntry} from "./ModernMasonryEntry";
 
 import { useSize, useScroller } from "mini-virtual-list";
-import { usePositioner, useResizeObserver, useMasonry } from "masonic";
+import { usePositioner, useResizeObserver, useMasonry, useScrollToIndex } from "masonic";
 import CustomDragLayer from "./CustomDragLayer";
 import {useFocusOnClick} from "./useFocusOnClick";
 
@@ -54,10 +54,30 @@ const ModernLayoutMasonry = ({pydio, items, handleKeyDown, handleItemClick, hand
         columnGutter: columnWidth <200 ? 6 : 8
     }, [items, columnWidth]);
     const resizeObserver = useResizeObserver(positioner);
+    const masonryItems = items.filter(it => !it.isGroupHeader)
+    const scrollToIndex = useScrollToIndex(positioner, {element: containerRef, align: 'center', height})
+
+    // Grid is virtualized: selected tile may not be rendered, so scroll by index (only if not already visible)
+    useEffect(() => {
+        if (!selection || selection.size !== 1) {
+            return
+        }
+        const [node] = selection.keys()
+        const index = masonryItems.findIndex(it => it.node === node)
+        if (index === -1) {
+            return
+        }
+        const pos = positioner.get(index)
+        if (pos && pos.top >= scrollTop && pos.top + pos.height <= scrollTop + height) {
+            return
+        }
+        scrollToIndex(index)
+    }, [selection, items]) // items: selected node may arrive after the selection
+
     const masonryElement = useMasonry({
         positioner,
         resizeObserver,
-        items: items.filter(it => !it.isGroupHeader).map(it => {
+        items: masonryItems.map(it => {
             return {...it,
                 handleItemClick,
                 handleItemDoubleClick,
