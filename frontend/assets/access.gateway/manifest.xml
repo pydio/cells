@@ -50,6 +50,20 @@
                     <clientCallback module="FSActions.Callbacks.goTo"/>
                 </processing>
             </action>
+            <action name="copy_node_link">
+                <gui text="action.copy_node_link.label" title="action.copy_node_link.title" iconClass="mdi mdi-link-variant" hasAccessKey="false">
+                    <context selection="true" dir="" recycle="hidden"
+                             actionBar="true" contextMenu="true" infoPanel="false"
+                             actionBarGroup="0_get"
+                             evalMetadata="!!PydioReactUI.getNodeLinkSegment(pydio)">
+                    </context>
+                    <selectionContext dir="true" file="true" recycle="false" unique="true" enableRoot="false"/>
+                </gui>
+                <rightsContext noUser="true" userLogged="only" read="true" write="false" adminOnly=""/>
+                <processing>
+                    <clientCallback module="FSActions.Callbacks.copyNodeLink"/>
+                </processing>
+            </action>
             <action name="download" fileDefault="false">
                 <gui text="88" title="88" iconClass="mdi mdi-download" accessKey="download_access_key" hasAccessKey="true">
                     <context selection="true" dir="" recycle="false"
