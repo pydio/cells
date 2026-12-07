@@ -178,8 +178,8 @@ importers:
         specifier: ^5.59.4
         version: 5.65.20
       lodash:
-        specifier: ^4.17.23
-        version: 4.17.23
+        specifier: 4.18.1
+        version: 4.18.1
       lodash.shuffle:
         specifier: ^4.2.0
         version: 4.2.0
@@ -1248,8 +1248,8 @@ importers:
         specifier: ^1.8.0
         version: 1.15.13
       lodash:
-        specifier: 4.17.23
-        version: 4.17.23
+        specifier: 4.18.1
+        version: 4.18.1
       lodash.debounce:
         specifier: ^4.0.8
         version: 4.0.8
@@ -6457,6 +6457,9 @@ packages:
   lodash@4.17.23:
     resolution: {integrity: sha512-LgVTMpQtIopCi79SJeDiP0TfWi5CNEc/L/aRdTh3yIvmZXTnheWpKjSZhnvMl8iXbC1tFg9gdHHDMLoV7CnG+w==}
 
+  lodash@4.18.1:
+    resolution: {integrity: sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==}
+
   log-symbols@4.1.0:
     resolution: {integrity: sha512-8XPvpAA8uyhfteu8pIvQxpJZ7SYYdpUivZpGy6sFsBuKRY/7rQGavedeB8aK+Zkyq6upMFVL/9AW6vOYzfRyLg==}
     engines: {node: '>=10'}
@@ -8886,10 +8889,6 @@ packages:
   undici-types@7.16.0:
     resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
 
-  undici@7.18.2:
-    resolution: {integrity: sha512-y+8YjDFzWdQlSE9N5nzKMT3g4a5UBX1HKowfdXh0uvAnTaqqwqB92Jt4UXBAeKekDs5IaDKyJFR4X1gYVCgXcw==}
-    engines: {node: '>=20.18.1'}
-
   undici@7.29.0:
     resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
     engines: {node: '>=20.18.1'}
@@ -11024,7 +11023,7 @@ snapshots:
   '@rjsf/core@6.2.4(@rjsf/utils@6.2.4(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@rjsf/utils': 6.2.4(react@18.3.1)
-      lodash: 4.17.23
+      lodash: 4.18.1
       lodash-es: 4.17.22
       markdown-to-jsx: 8.0.0(react@18.3.1)
       prop-types: 15.8.1
@@ -11044,7 +11043,7 @@ snapshots:
       '@x0k/json-schema-merge': 1.0.2
       fast-uri: 3.1.0
       jsonpointer: 5.0.1
-      lodash: 4.17.23
+      lodash: 4.18.1
       lodash-es: 4.17.22
       react: 18.3.1
       react-is: 18.3.1
@@ -11054,7 +11053,7 @@ snapshots:
       '@rjsf/utils': 6.2.4(react@18.3.1)
       ajv: 8.17.1
       ajv-formats: 2.1.1(ajv@8.17.1)
-      lodash: 4.17.23
+      lodash: 4.18.1
       lodash-es: 4.17.22
 
   '@rolldown/pluginutils@1.0.1': {}
@@ -11882,7 +11881,7 @@ snapshots:
 
   async@2.6.4:
     dependencies:
-      lodash: 4.17.23
+      lodash: 4.18.1
 
   async@3.2.6: {}
 
@@ -12289,7 +12288,7 @@ snapshots:
       parse5: 7.3.0
       parse5-htmlparser2-tree-adapter: 7.1.0
       parse5-parser-stream: 7.1.2
-      undici: 7.18.2
+      undici: 7.29.0
       whatwg-mimetype: 4.0.0
 
   chrome-trace-event@1.0.4: {}
@@ -12862,7 +12861,7 @@ snapshots:
     dependencies:
       asap: 2.0.6
       invariant: 2.2.4
-      lodash: 4.17.23
+      lodash: 4.18.1
       redux: 3.7.2
 
   doc-ready@1.0.4:
@@ -13003,7 +13002,7 @@ snapshots:
     dependencies:
       enzyme: 3.11.0
       enzyme-adapter-utils: 1.14.2(react@18.3.1)
-      lodash: 4.17.23
+      lodash: 4.18.1
       object.assign: 4.1.7
       object.values: 1.2.1
       prop-types: 15.8.1
@@ -14742,6 +14741,8 @@ snapshots:
 
   lodash@4.17.23: {}
 
+  lodash@4.18.1: {}
+
   log-symbols@4.1.0:
     dependencies:
       chalk: 4.1.2
@@ -16377,7 +16378,7 @@ snapshots:
 
   react-dnd-html5-backend@2.6.0:
     dependencies:
-      lodash: 4.17.23
+      lodash: 4.18.1
 
   react-dnd@2.6.0(react@18.3.1):
     dependencies:
@@ -16385,7 +16386,7 @@ snapshots:
       dnd-core: 2.6.0
       hoist-non-react-statics: 2.5.5
       invariant: 2.2.4
-      lodash: 4.17.23
+      lodash: 4.18.1
       prop-types: 15.8.1
       react: 18.3.1
 
@@ -16550,7 +16551,7 @@ snapshots:
     dependencies:
       hoist-non-react-statics: 2.5.5
       invariant: 2.2.4
-      lodash: 4.17.23
+      lodash: 4.18.1
       lodash-es: 4.17.22
       loose-envify: 1.4.0
       prop-types: 15.8.1
@@ -16877,7 +16878,7 @@ snapshots:
 
   redux@3.7.2:
     dependencies:
-      lodash: 4.17.23
+      lodash: 4.18.1
       lodash-es: 4.17.22
       loose-envify: 1.4.0
       symbol-observable: 1.2.0
@@ -17857,8 +17858,6 @@ snapshots:
       util-deprecate: 1.0.2
 
   undici-types@7.16.0: {}
-
-  undici@7.18.2: {}
 
   undici@7.29.0: {}
 
