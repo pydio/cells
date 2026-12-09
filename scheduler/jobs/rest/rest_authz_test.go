@@ -28,6 +28,7 @@ import (
 	"github.com/pydio/cells/v4/common"
 	"github.com/pydio/cells/v4/common/auth/claim"
 	"github.com/pydio/cells/v4/common/proto/jobs"
+	"github.com/pydio/cells/v4/common/service/errors"
 )
 
 func TestAssertCanControlJob(t *testing.T) {
@@ -52,5 +53,19 @@ func TestAssertCanControlJob(t *testing.T) {
 	})
 	Convey("A standard user cannot control a nil job (lookup failed to resolve)", t, func() {
 		So(assertCanControlJob(alice, nil), ShouldNotBeNil)
+	})
+}
+
+func TestNormalizeJobLookupError(t *testing.T) {
+	Convey("A GetJob 404 for a genuinely missing job is normalized to the same "+
+		"message as an existing-but-unauthorized job", t, func() {
+		raw := errors.NotFound(common.ServiceJobs, "Job ID not found")
+		normalized := normalizeJobLookupError(raw)
+		So(normalized.Error(), ShouldEqual, errors.NotFound(common.ServiceJobs, "job not found").Error())
+	})
+	Convey("A non-404 GetJob error (e.g. backend unavailable) passes through unchanged", t, func() {
+		raw := errors.InternalServerError(common.ServiceJobs, "connection refused")
+		normalized := normalizeJobLookupError(raw)
+		So(normalized.Error(), ShouldEqual, raw.Error())
 	})
 }

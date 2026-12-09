@@ -163,7 +163,11 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 	jobCli := jobs.NewJobServiceClient(grpc.GetClientConnFromCtx(ctx, common.ServiceJobs))
 	jobResp, err := jobCli.GetJob(ctx, &jobs.GetJobRequest{JobID: cmd.JobId})
 	if err != nil {
-		service.RestErrorDetect(req, rsp, err)
+		if errors.FromError(err).Code == 404 {
+			service.RestError404(req, rsp, normalizeJobLookupError(err))
+		} else {
+			service.RestErrorDetect(req, rsp, err)
+		}
 		return
 	}
 	if er := assertCanControlJob(claims, jobResp.GetJob()); er != nil {
@@ -239,6 +243,16 @@ func assertCanControlJob(claims claim.Claims, job *jobs.Job) error {
 	return nil
 }
 
+// normalizeJobLookupError hides whether a JobId never existed versus exists but is
+// owned by someone else: both must read identically to the caller. Any other error
+// (backend unavailable, etc.) passes through unchanged.
+func normalizeJobLookupError(err error) error {
+	if errors.FromError(err).Code == 404 {
+		return errors.NotFound(common.ServiceJobs, "job not found")
+	}
+	return err
+}
+
 func (s *JobsHandler) UserDeleteTasks(req *restful.Request, rsp *restful.Response) {
 
 	var request jobs.DeleteTasksRequest
@@ -255,7 +269,11 @@ func (s *JobsHandler) UserDeleteTasks(req *restful.Request, rsp *restful.Respons
 	if request.JobId != "" {
 		jobResp, err := cli.GetJob(ctx, &jobs.GetJobRequest{JobID: request.JobId})
 		if err != nil {
-			service.RestErrorDetect(req, rsp, err)
+			if errors.FromError(err).Code == 404 {
+				service.RestError404(req, rsp, normalizeJobLookupError(err))
+			} else {
+				service.RestErrorDetect(req, rsp, err)
+			}
 			return
 		}
 		job = jobResp.GetJob()

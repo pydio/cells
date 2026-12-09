@@ -32,6 +32,7 @@ import (
 	"google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/pydio/cells/v4/common"
+	"github.com/pydio/cells/v4/common/auth"
 	"github.com/pydio/cells/v4/common/auth/claim"
 	"github.com/pydio/cells/v4/common/client/grpc"
 	"github.com/pydio/cells/v4/common/log"
@@ -251,22 +252,47 @@ func (h *SharesHandler) GetShareLink(req *restful.Request, rsp *restful.Response
 func (h *SharesHandler) ReadableLinkById(ctx context.Context, id string) (*rest.ShareLink, error) {
 	output, err := h.sc.LinkById(ctx, id)
 	if err != nil {
+		if errors.FromError(err).Code == 404 {
+			return nil, errors.NotFound(common.ServiceShare, "cannot find workspace")
+		}
 		return nil, err
 	}
 	if !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_READ) {
-		// WRITE implies READ (link policies give admins WRITE only), unless READ is explicitly denied
-		readDenied := false
-		for _, p := range output.Policies {
-			if p.Action == service2.ResourcePolicyAction_READ && p.Effect == service2.ResourcePolicy_deny {
-				readDenied = true
-				break
-			}
-		}
-		if readDenied || !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_WRITE) {
+		if !h.canReadViaWriteFallback(ctx, id, output.Policies) {
 			return nil, errors.NotFound(common.ServiceShare, "cannot find workspace")
 		}
 	}
 	return output, nil
+}
+
+// canReadViaWriteFallback implements "WRITE implies READ" (link policies give admins
+// WRITE only), unless READ is explicitly denied to the caller specifically. The denial
+// check is done directly against the caller's own resolved subjects (user:login,
+// profile:X, role:Y, or "*"), not a blind scan for "any" READ-deny entry regardless of
+// whose subject it targets -- a deny aimed at one user must not block every other
+// caller's fallback. (Routing this through MatchPolicies' forceful-deny detection was
+// considered but rejected: ladon's DoPoliciesAllow wraps ErrRequestForcefullyDenied via
+// errors.WithStack, so MatchPolicies' "err == ladon.ErrRequestForcefullyDenied" check
+// never actually matches -- a separate, pre-existing bug affecting every caller of
+// MatchPolicies, out of scope for this fix.)
+func (h *SharesHandler) canReadViaWriteFallback(ctx context.Context, id string, policies []*service2.ResourcePolicy) bool {
+	if !h.MatchPolicies(ctx, id, policies, service2.ResourcePolicyAction_WRITE) {
+		return false
+	}
+	subjects, err := auth.SubjectsForResourcePolicyQuery(ctx, nil)
+	if err != nil {
+		return false
+	}
+	callerSubjects := make(map[string]bool, len(subjects))
+	for _, s := range subjects {
+		callerSubjects[s] = true
+	}
+	for _, p := range policies {
+		if p.Action == service2.ResourcePolicyAction_READ && p.Effect == service2.ResourcePolicy_deny && callerSubjects[p.Subject] {
+			return false
+		}
+	}
+	return true
 }
 
 // DeleteShareLink deletes a link information.
