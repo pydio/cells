@@ -39,8 +39,10 @@ import (
 	log2 "github.com/pydio/cells/v4/common/proto/log"
 	"github.com/pydio/cells/v4/common/proto/rest"
 	"github.com/pydio/cells/v4/common/service"
+	"github.com/pydio/cells/v4/common/service/errors"
 	"github.com/pydio/cells/v4/common/utils/i18n"
 	json "github.com/pydio/cells/v4/common/utils/jsonx"
+	"github.com/pydio/cells/v4/common/utils/permissions"
 	"github.com/pydio/cells/v4/scheduler/lang"
 )
 
@@ -151,6 +153,24 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 		return
 	}
 	ctx := req.Request.Context()
+	_, claims := permissions.FindUserNameInContext(ctx)
+	if cmd.JobId == "" {
+		// Fail closed: without a JobId we cannot verify ownership, so no existence
+		// is disclosed and non-admins get rejected the same as an unauthorized job.
+		service.RestError404(req, rsp, errors.NotFound(common.ServiceJobs, "JobId is required"))
+		return
+	}
+	jobCli := jobs.NewJobServiceClient(grpc.GetClientConnFromCtx(ctx, common.ServiceJobs))
+	jobResp, err := jobCli.GetJob(ctx, &jobs.GetJobRequest{JobID: cmd.JobId})
+	if err != nil {
+		service.RestErrorDetect(req, rsp, err)
+		return
+	}
+	if er := assertCanControlJob(claims, jobResp.GetJob()); er != nil {
+		service.RestError404(req, rsp, er)
+		return
+	}
+
 	if cmd.Cmd == jobs.Command_Delete {
 		cli := jobs.NewJobServiceClient(grpc.GetClientConnFromCtx(ctx, common.ServiceJobs))
 		delRequest := &jobs.DeleteTasksRequest{
@@ -204,6 +224,21 @@ func (s *JobsHandler) UserControlJob(req *restful.Request, rsp *restful.Response
 
 }
 
+// assertCanControlJob verifies that the caller is allowed to issue a control/delete
+// command against job. Administrators can control any job. Non-admin users can only
+// control jobs they own: a job with no owner (legacy data, Owner == "") or an owner
+// that does not match the caller is rejected as not found (fail closed, no existence
+// disclosure), as is a nil job (lookup failed to resolve, or no JobId was supplied).
+func assertCanControlJob(claims claim.Claims, job *jobs.Job) error {
+	if claims.Profile == common.PydioProfileAdmin {
+		return nil
+	}
+	if job == nil || job.GetOwner() == "" || job.GetOwner() != claims.Name {
+		return errors.NotFound(common.ServiceJobs, "job not found")
+	}
+	return nil
+}
+
 func (s *JobsHandler) UserDeleteTasks(req *restful.Request, rsp *restful.Response) {
 
 	var request jobs.DeleteTasksRequest
@@ -212,8 +247,31 @@ func (s *JobsHandler) UserDeleteTasks(req *restful.Request, rsp *restful.Respons
 		return
 	}
 
-	cli := jobs.NewJobServiceClient(grpc.GetClientConnFromCtx(req.Request.Context(), common.ServiceJobs))
-	response, e := cli.DeleteTasks(req.Request.Context(), &request)
+	ctx := req.Request.Context()
+	_, claims := permissions.FindUserNameInContext(ctx)
+	cli := jobs.NewJobServiceClient(grpc.GetClientConnFromCtx(ctx, common.ServiceJobs))
+
+	var job *jobs.Job
+	if request.JobId != "" {
+		jobResp, err := cli.GetJob(ctx, &jobs.GetJobRequest{JobID: request.JobId})
+		if err != nil {
+			service.RestErrorDetect(req, rsp, err)
+			return
+		}
+		job = jobResp.GetJob()
+	}
+	// An empty JobId selects tasks across all jobs: only admins may use this mode.
+	if request.JobId != "" {
+		if er := assertCanControlJob(claims, job); er != nil {
+			service.RestError404(req, rsp, er)
+			return
+		}
+	} else if claims.Profile != common.PydioProfileAdmin {
+		service.RestError404(req, rsp, errors.NotFound(common.ServiceJobs, "job not found"))
+		return
+	}
+
+	response, e := cli.DeleteTasks(ctx, &request)
 	if e != nil {
 		service.RestErrorDetect(req, rsp, e)
 		return
