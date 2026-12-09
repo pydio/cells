@@ -233,7 +233,7 @@ func (h *SharesHandler) GetShareLink(req *restful.Request, rsp *restful.Response
 	ctx := req.Request.Context()
 	id := req.PathParameter("Uuid")
 
-	output, err := h.sc.LinkById(ctx, id)
+	output, err := h.ReadableLinkById(ctx, id)
 	if err != nil {
 		if errors.FromError(err).Code == 404 {
 			service.RestError404(req, rsp, err)
@@ -244,6 +244,29 @@ func (h *SharesHandler) GetShareLink(req *restful.Request, rsp *restful.Response
 	}
 	_ = rsp.WriteEntity(output)
 
+}
+
+// ReadableLinkById loads a link and enforces READ access on it. It returns a not-found
+// error otherwise, to avoid leaking the link's existence to an unauthorized caller.
+func (h *SharesHandler) ReadableLinkById(ctx context.Context, id string) (*rest.ShareLink, error) {
+	output, err := h.sc.LinkById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_READ) {
+		// WRITE implies READ (link policies give admins WRITE only), unless READ is explicitly denied
+		readDenied := false
+		for _, p := range output.Policies {
+			if p.Action == service2.ResourcePolicyAction_READ && p.Effect == service2.ResourcePolicy_deny {
+				readDenied = true
+				break
+			}
+		}
+		if readDenied || !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_WRITE) {
+			return nil, errors.NotFound(common.ServiceShare, "cannot find workspace")
+		}
+	}
+	return output, nil
 }
 
 // DeleteShareLink deletes a link information.

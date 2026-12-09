@@ -441,17 +441,17 @@ func (s *sqlimpl) Bind(userName string, password string) (user *idm.User, e erro
 	s.Search(&service.Query{SubQueries: []*anypb.Any{qA}}, &results)
 	if len(results) == 0 {
 		// The error code is actually very important
-		return nil, errors.NotFound(common.ServiceUser, "cannot find user %s", userName)
+		return nil, errors.NotFound(common.ServiceUser, "cannot find user")
 	}
 	object := results[0]
 	user = object.(*idm.User)
 	if s.loginCI {
 		if !strings.EqualFold(user.Login, userName) {
-			return nil, errors.NotFound(common.ServiceUser, "cannot find user %s", userName)
+			return nil, errors.NotFound(common.ServiceUser, "cannot find user")
 		}
 	} else {
 		if user.Login != userName {
-			return nil, errors.NotFound(common.ServiceUser, "cannot find user %s", userName)
+			return nil, errors.NotFound(common.ServiceUser, "cannot find user")
 		}
 	}
 	hashedPass := user.Password

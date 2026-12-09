@@ -129,6 +129,9 @@ func (sc *Client) UpsertLink(ctx context.Context, link *rest.ShareLink, linkOpti
 	}
 	if link.Uuid == "" {
 		create = true
+		// A new link always gets a new hidden user
+		link.UserLogin = ""
+		link.UserUuid = ""
 		workspace, _, err = sc.GetOrCreateWorkspace(ctx, ownerUser, "", idm.WorkspaceScope_LINK, link.Label, refLabel, link.Description, false)
 		if err != nil {
 			return nil, err
@@ -155,15 +158,33 @@ func (sc *Client) UpsertLink(ctx context.Context, link *rest.ShareLink, linkOpti
 				return nil, errors.Forbidden("link.hash.min-length", "Please use a link hash with at least %d characters", options.HashMinLength)
 			}
 		}
-		workspace, create, err = sc.GetOrCreateWorkspace(ctx, ownerUser, link.Uuid, idm.WorkspaceScope_LINK, link.Label, refLabel, link.Description, true)
+		workspace, err = sc.GetLinkWorkspace(ctx, link.Uuid)
+		if err != nil {
+			return nil, err
+		}
+		// Check editable BEFORE persisting any label/description change
+		if !sc.checker.IsContextEditable(ctx, workspace.UUID, workspace.Policies) {
+			return nil, fmt.Errorf("you are not allowed to edit this link")
+		}
+		track("IsContextEditable")
+		if applyWorkspaceLabel(workspace, link.Label, refLabel, link.Description) {
+			wsClient := idm.NewWorkspaceServiceClient(grpc.GetClientConnFromCtx(sc.RuntimeContext, common.ServiceWorkspace))
+			if _, er := wsClient.CreateWorkspace(ctx, &idm.CreateWorkspaceRequest{Workspace: workspace}); er != nil {
+				return nil, er
+			}
+		}
 	}
-	if err != nil {
-		return nil, err
+
+	var storedLink *rest.ShareLink
+	if !create {
+		// Never trust the client body for the hidden user identity: reload it from the stored link
+		storedLink = &rest.ShareLink{Uuid: link.Uuid}
+		if er := sc.LoadHashDocumentData(ctx, storedLink, []*idm.ACL{}); er != nil {
+			return nil, er
+		}
+		link.UserLogin = storedLink.UserLogin
+		link.UserUuid = storedLink.UserUuid
 	}
-	if !create && !sc.checker.IsContextEditable(ctx, workspace.UUID, workspace.Policies) {
-		return nil, fmt.Errorf("you are not allowed to edit this link")
-	}
-	track("IsContextEditable")
 
 	// Load Hidden User
 	user, err = sc.GetOrCreateHiddenUser(ctx, ownerUser, link, linkOptions.GetPasswordEnabled(), linkOptions.GetCreatePassword(), false)
@@ -189,11 +210,7 @@ func (sc *Client) UpsertLink(ctx context.Context, link *rest.ShareLink, linkOpti
 
 		track("CreateWorkspace")
 	} else {
-		// Manage password if status was updated
-		storedLink := &rest.ShareLink{Uuid: link.Uuid}
-		if er := sc.LoadHashDocumentData(ctx, storedLink, []*idm.ACL{}); er != nil {
-			return nil, er
-		}
+		// Manage password if status was updated (storedLink already reloaded above)
 		link.PasswordRequired = storedLink.PasswordRequired
 		var passNewEnable = linkOptions.GetPasswordEnabled() && !storedLink.PasswordRequired
 		var passNewDisable = !linkOptions.GetPasswordEnabled() && storedLink.PasswordRequired

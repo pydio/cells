@@ -385,13 +385,32 @@ func (s *UserHandler) PutUser(req *restful.Request, rsp *restful.Response) {
 			service.RestError403(req, rsp, errors.Forbidden(common.ServiceUser, "You are not allowed to edit this user!"))
 			return
 		}
+		if ctxClaims.Profile != common.PydioProfileAdmin {
+			// Node path is GroupPath + Login: changing either moves the user to another group
+			if inputUser.Login != update.Login {
+				service.RestError403(req, rsp, errors.Forbidden(common.ServiceUser, "you are not allowed to rename this user"))
+				return
+			}
+			if inputUser.GroupPath == "" {
+				inputUser.GroupPath = update.GroupPath
+			}
+			// Changing groups is an admin-only operation
+			if strings.Trim(inputUser.GroupPath, "/") != strings.Trim(update.GroupPath, "/") {
+				log.Auditer(ctx).Error(
+					fmt.Sprintf("Forbidden action: could not move user [%s] to group [%s]", update.GetLogin(), inputUser.GroupPath),
+					log.GetAuditId(common.AuditUserUpdate),
+					update.ZapUuid(),
+				)
+				service.RestError403(req, rsp, errors.Forbidden(common.ServiceUser, "you are not allowed to move users between groups"))
+				return
+			}
+		}
 		// Check ADD/REMOVE Roles Policies
 		roleCli := idm.NewRoleServiceClient(grpc2.GetClientConnFromCtx(ctx, common.ServiceRole))
-		rolesToCheck := s.diffRoles(inputUser.Roles, update.Roles)
+		adds := s.diffRoles(inputUser.Roles, update.Roles)
 		removes := s.diffRoles(update.Roles, inputUser.Roles)
-		log.Logger(ctx).Debug("ADD/REMOVE ROLES", log.DangerouslyZapSmallSlice("add", rolesToCheck), log.DangerouslyZapSmallSlice("remove", removes), log.DangerouslyZapSmallSlice("new", inputUser.Roles), log.DangerouslyZapSmallSlice("existings", update.Roles))
-		rolesToCheck = append(rolesToCheck, removes...)
-		if err := s.checkCanAssignRoles(ctx, rolesToCheck, roleCli); err != nil {
+		log.Logger(ctx).Debug("ADD/REMOVE ROLES", log.DangerouslyZapSmallSlice("add", adds), log.DangerouslyZapSmallSlice("remove", removes), log.DangerouslyZapSmallSlice("new", inputUser.Roles), log.DangerouslyZapSmallSlice("existings", update.Roles))
+		if err := s.checkCanAssignRoles(ctx, adds, removes, roleCli, false); err != nil {
 			log.Auditer(ctx).Error(
 				fmt.Sprintf("Forbidden action: could not assign roles on [%s]", update.GetLogin()),
 				log.GetAuditId(common.AuditUserUpdate),
@@ -435,13 +454,6 @@ func (s *UserHandler) PutUser(req *restful.Request, rsp *restful.Response) {
 	if update == nil && ctxClaims.Profile != common.PydioProfileAdmin {
 		// Clear roles
 		inputUser.Roles = nil
-		// Check that parent group exists, or it will be created automatically (ok for admin, nok for others)
-		if strings.Trim(inputUser.GroupPath, "/") != "" {
-			if _, ok := permissions.GroupExists(ctx, inputUser.GroupPath); !ok {
-				service.RestError403(req, rsp, fmt.Errorf("you are not allowed to create groups"))
-				return
-			}
-		}
 		// Check current isHidden
 		crtUser, e := permissions.SearchUniqueUser(ctx, ctxLogin, "")
 		if e != nil {
@@ -450,6 +462,14 @@ func (s *UserHandler) PutUser(req *restful.Request, rsp *restful.Response) {
 		}
 		if crtUser.IsHidden() {
 			service.RestError403(req, rsp, fmt.Errorf("you are not allowed to create users"))
+			return
+		}
+		// Non-admins can only create users in their own group (placing users in groups is admin-only)
+		if inputUser.GroupPath == "" {
+			inputUser.GroupPath = ctxClaims.GroupPath
+		}
+		if strings.Trim(inputUser.GroupPath, "/") != strings.Trim(ctxClaims.GroupPath, "/") {
+			service.RestError403(req, rsp, errors.Forbidden(common.ServiceUser, "you are not allowed to create users outside your own group"))
 			return
 		}
 
@@ -732,13 +752,20 @@ func (s *UserHandler) PutRoles(req *restful.Request, rsp *restful.Response) {
 		return
 	}
 
+	// Bind the target to the path: the body Uuid alone must not pick the user
+	if login := req.PathParameter("Login"); login != "" && login != update.GetLogin() {
+		service.RestError403(req, rsp, errors.Forbidden(common.ServiceUser, "user Uuid does not match Login"))
+		return
+	}
+	// Without WRITE on the user, only team roles can be added or removed (e.g. team owner adding a member)
+	teamsOnly := !s.MatchPolicies(ctx, update.Uuid, update.Policies, service2.ResourcePolicyAction_WRITE)
+
 	// Check ADD/REMOVE Roles Policies
 	roleCli := idm.NewRoleServiceClient(grpc2.GetClientConnFromCtx(ctx, common.ServiceRole))
-	rolesToCheck := s.diffRoles(inputUser.Roles, update.Roles)
+	adds := s.diffRoles(inputUser.Roles, update.Roles)
 	removes := s.diffRoles(update.Roles, inputUser.Roles)
-	log.Logger(ctx).Debug("ADD/REMOVE ROLES", log.DangerouslyZapSmallSlice("add", rolesToCheck), log.DangerouslyZapSmallSlice("remove", removes), log.DangerouslyZapSmallSlice("new", inputUser.Roles), log.DangerouslyZapSmallSlice("existings", update.Roles))
-	rolesToCheck = append(rolesToCheck, removes...)
-	if err := s.checkCanAssignRoles(ctx, rolesToCheck, roleCli); err != nil {
+	log.Logger(ctx).Debug("ADD/REMOVE ROLES", log.DangerouslyZapSmallSlice("add", adds), log.DangerouslyZapSmallSlice("remove", removes), log.DangerouslyZapSmallSlice("new", inputUser.Roles), log.DangerouslyZapSmallSlice("existings", update.Roles))
+	if err := s.checkCanAssignRoles(ctx, adds, removes, roleCli, teamsOnly); err != nil {
 		log.Auditer(ctx).Error(
 			fmt.Sprintf("Forbidden action: could not assign roles to user [%s]", update.GetLogin()),
 			log.GetAuditId(common.AuditUserUpdate),
@@ -783,8 +810,10 @@ func (s *UserHandler) PoliciesForUserId(ctx context.Context, resourceId string, 
 }
 
 // Load all roles that will be changed and use their Policies to check if they can be
-// assigned in the current context.
-func (s *UserHandler) checkCanAssignRoles(ctx context.Context, roles []*idm.Role, cli idm.RoleServiceClient) error {
+// assigned in the current context. Added roles must actually exist. If teamsOnly is set,
+// only team roles may be added or removed (e.g. a team owner adding/removing a member).
+func (s *UserHandler) checkCanAssignRoles(ctx context.Context, adds, removes []*idm.Role, cli idm.RoleServiceClient, teamsOnly bool) error {
+	roles := append(append([]*idm.Role{}, adds...), removes...)
 	if len(roles) == 0 {
 		// Ignore
 		return nil
@@ -799,6 +828,7 @@ func (s *UserHandler) checkCanAssignRoles(ctx context.Context, roles []*idm.Role
 		return e
 	}
 	defer streamer.CloseSend()
+	found := map[string]bool{}
 	for {
 		rsp, e := streamer.Recv()
 		if e != nil {
@@ -807,9 +837,28 @@ func (s *UserHandler) checkCanAssignRoles(ctx context.Context, roles []*idm.Role
 		if rsp == nil {
 			continue
 		}
+		found[rsp.Role.Uuid] = true
+		if teamsOnly && !rsp.Role.IsTeam {
+			log.Logger(ctx).Error("trying to assign a non-team role while restricted to teams-only", zap.Any("r", rsp.Role))
+			return errors.Forbidden(common.ServiceUser, "You are not allowed to assign this role "+rsp.Role.Uuid)
+		}
 		if !s.MatchPolicies(ctx, rsp.Role.Uuid, rsp.Role.Policies, service2.ResourcePolicyAction_WRITE) {
 			log.Logger(ctx).Error("trying to assign a role that is not writeable in the context", zap.Any("r", rsp.Role))
 			return errors.Forbidden(common.ServiceUser, "You are not allowed to assign this role "+rsp.Role.Uuid)
+		}
+	}
+	// Added roles must actually exist
+	for _, a := range adds {
+		if !found[a.Uuid] {
+			return errors.Forbidden(common.ServiceUser, "You are not allowed to assign this role "+a.Uuid)
+		}
+	}
+	if teamsOnly {
+		// Removed roles that could not be loaded (e.g. already deleted) cannot be verified as team roles
+		for _, r := range removes {
+			if !found[r.Uuid] {
+				return errors.Forbidden(common.ServiceUser, "You are not allowed to remove this role "+r.Uuid)
+			}
 		}
 	}
 	return nil
