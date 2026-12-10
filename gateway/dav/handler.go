@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,7 @@ import (
 	"github.com/pydio/cells/v4/common/log"
 	"github.com/pydio/cells/v4/common/nodes"
 	servicecontext "github.com/pydio/cells/v4/common/service/context"
+	"github.com/pydio/cells/v4/common/utils/permissions"
 )
 
 type ValidUser struct {
@@ -66,9 +68,57 @@ func newHandler(ctx context.Context, prefix string, router nodes.Handler, withBa
 		mu:     &sync.Mutex{},
 	}
 
-	memLs := NewMemLS()
+	h := logRequest(perUserLockHandler(ctx, fs, prefix))
+	if len(withBasicRealm) > 0 {
+		basicAuthenticator := auth.NewBasicAuthenticator(withBasicRealm[0], 10*time.Minute)
+		h = basicAuthenticator.Wrap(h)
+	}
+	return servicecontext.HttpWrapperMeta(ctx, h)
+}
 
-	dav := &webdav.Handler{
+// perUserLockHandler gives each user their own lock store. Lock paths are relative to
+// each user's view, so a shared store let any user lock "/" for everyone and release
+// other users' locks.
+func perUserLockHandler(ctx context.Context, fs webdav.FileSystem, prefix string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		capLockTimeout(r)
+		newDavHandler(ctx, fs, prefix, userLockSystem(r.Context())).ServeHTTP(w, r)
+	})
+}
+
+var (
+	userLocksMu sync.Mutex
+	userLocks   = map[string]webdav.LockSystem{}
+)
+
+// userLockSystem returns the lock store of the context user. The map is unbounded,
+// mirroring upstream's accepted tradeoff: one entry per distinct DAV user, never evicted.
+func userLockSystem(ctx context.Context) webdav.LockSystem {
+	_, claims := permissions.FindUserNameInContext(ctx)
+	user := claims.Name
+	userLocksMu.Lock()
+	defer userLocksMu.Unlock()
+	ls, ok := userLocks[user]
+	if !ok {
+		ls = NewMemLS()
+		userLocks[user] = ls
+	}
+	return ls
+}
+
+// capLockTimeout bounds every lock to one hour, including "Infinite" or missing
+// timeouts, so the client is told the real lifetime and stale locks cannot pile up.
+func capLockTimeout(r *http.Request) {
+	if r.Method != "LOCK" {
+		return
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(r.Header.Get("Timeout"), "Second-")); err != nil || n < 0 || n > 3600 {
+		r.Header.Set("Timeout", "Second-3600")
+	}
+}
+
+func newDavHandler(ctx context.Context, fs webdav.FileSystem, prefix string, memLs webdav.LockSystem) *webdav.Handler {
+	return &webdav.Handler{
 		FileSystem: fs,
 		Prefix:     prefix,
 		LockSystem: memLs,
@@ -114,11 +164,4 @@ func newHandler(ctx context.Context, prefix string, router nodes.Handler, withBa
 			}
 		},
 	}
-
-	h := logRequest(dav)
-	if len(withBasicRealm) > 0 {
-		basicAuthenticator := auth.NewBasicAuthenticator(withBasicRealm[0], 10*time.Minute)
-		h = basicAuthenticator.Wrap(h)
-	}
-	return servicecontext.HttpWrapperMeta(ctx, h)
 }

@@ -340,6 +340,26 @@ func TestSharesHandler_DiffReadRoles(t *testing.T) {
 
 }
 
+func TestApplyWorkspaceLabel(t *testing.T) {
+	Convey("Label/description change is detected and reflected", t, func() {
+		ws := &idm.Workspace{Label: "old", Description: "old-d"}
+		changed := applyWorkspaceLabel(ws, "new", "", "new-d")
+		So(changed, ShouldBeTrue)
+		So(ws.Label, ShouldEqual, "new")
+		So(ws.Description, ShouldEqual, "new-d")
+	})
+	Convey("RefLabel collision resets Label to the templated placeholder", t, func() {
+		ws := &idm.Workspace{}
+		changed := applyWorkspaceLabel(ws, "same", "same", "")
+		So(changed, ShouldBeTrue)
+		So(ws.Label, ShouldEqual, "{{RefLabel}}")
+	})
+	Convey("No-op when nothing changed", t, func() {
+		ws := &idm.Workspace{Label: "l", Description: "d"}
+		So(applyWorkspaceLabel(ws, "l", "", "d"), ShouldBeFalse)
+	})
+}
+
 func TestSharesHandler_AclsToRoomAcls(t *testing.T) {
 	Convey("Test AclsToRoomAcls", t, func() {
 

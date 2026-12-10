@@ -23,6 +23,7 @@ package auth
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/pydio/cells/v4/common"
@@ -41,14 +42,42 @@ func NewBasicAuthenticator(realm string, ttl time.Duration) *BasicAuthenticator 
 
 type validBasicUser struct {
 	Hash      string
-	Connexion time.Time
 	Claims    claim.Claims
+	expiresAt time.Time
+}
+
+// valid reports whether a cached entry can serve a request. Eviction is absolute (a
+// hit does not extend expiresAt), so deleted/locked users are cut off after TTL, and the
+// underlying token/claims expiry (if any) is also checked on every hit.
+func (v *validBasicUser) valid(pass string, now time.Time) bool {
+	return v.Hash == pass && now.Before(v.expiresAt) &&
+		(v.Claims.Expiry.IsZero() || now.Before(v.Claims.Expiry))
 }
 
 type BasicAuthenticator struct {
-	TTL   time.Duration
-	Realm string
-	cache map[string]*validBasicUser
+	TTL     time.Duration
+	Realm   string
+	cacheMu sync.Mutex
+	cache   map[string]*validBasicUser
+}
+
+// cacheGet returns a copy-safe pointer to the cached entry for user, if any, under the mutex.
+func (b *BasicAuthenticator) cacheGet(user string) (*validBasicUser, bool) {
+	b.cacheMu.Lock()
+	defer b.cacheMu.Unlock()
+	v, ok := b.cache[user]
+	return v, ok
+}
+
+// cacheSet stores a new entry for user with an absolute expiry of now+TTL.
+func (b *BasicAuthenticator) cacheSet(user, pass string, claims claim.Claims) {
+	b.cacheMu.Lock()
+	defer b.cacheMu.Unlock()
+	b.cache[user] = &validBasicUser{
+		Hash:      pass,
+		Claims:    claims,
+		expiresAt: time.Now().Add(b.TTL),
+	}
 }
 
 func (b *BasicAuthenticator) Wrap(handler http.Handler) http.HandlerFunc {
@@ -59,12 +88,11 @@ func (b *BasicAuthenticator) Wrap(handler http.Handler) http.HandlerFunc {
 
 			ctx := r.Context()
 
-			if valid, vOk := b.cache[user]; vOk && time.Since(valid.Connexion) <= b.TTL && valid.Hash == pass {
+			if valid, vOk := b.cacheGet(user); vOk && valid.valid(pass, time.Now()) {
 
 				ctx := metadata.WithAdditionalMetadata(ctx, map[string]string{common.PydioContextUserKey: valid.Claims.Name})
 				r = r.WithContext(context.WithValue(ctx, claim.ContextKey, valid.Claims))
 
-				valid.Connexion = time.Now()
 				handler.ServeHTTP(w, r)
 				return
 			}
@@ -73,11 +101,7 @@ func (b *BasicAuthenticator) Wrap(handler http.Handler) http.HandlerFunc {
 			if tokenCtx, tokenClaims, err := djv.Verify(ctx, pass); err == nil && tokenClaims.Name == user {
 				// Password used is directly an access token and user name is correct, use these claims directly
 				r = r.WithContext(tokenCtx)
-				b.cache[user] = &validBasicUser{
-					Hash:      pass,
-					Connexion: time.Now(),
-					Claims:    tokenClaims,
-				}
+				b.cacheSet(user, pass, tokenClaims)
 				handler.ServeHTTP(w, r)
 				return
 			}
@@ -91,11 +115,7 @@ func (b *BasicAuthenticator) Wrap(handler http.Handler) http.HandlerFunc {
 			newCtx, claims, err := djv.Verify(ctx, token.AccessToken)
 			if err == nil {
 				r = r.WithContext(newCtx)
-				b.cache[user] = &validBasicUser{
-					Hash:      pass,
-					Connexion: time.Now(),
-					Claims:    claims,
-				}
+				b.cacheSet(user, pass, claims)
 				handler.ServeHTTP(w, r)
 				return
 			}
