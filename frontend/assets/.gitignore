@@ -4,4 +4,25 @@
 gui.ajax/res/dist/pydio.material.min.js
 gui.ajax/res/dist/pydio.material.min.js.gz
 
+# Webpack build output is not tracked in git; regenerate with
+# `cd frontend/assets && pnpm install && pnpm run build:all` (or `make frontend-assets`).
+*/res/dist/**
+
+# Carve-outs: not webpack build output, must stay tracked.
+# editor.pdfjs/res/dist/pdfjs/web/* and pdf_viewer.css are vendored PDF.js
+# viewer assets copied in (not reproduced by any build step) and loaded at
+# runtime by editor.pdfjs/res/js/editor.js. Only pdfjs/build/* and
+# PydioPDFJS.min.js* are real webpack output.
+# Intermediate directory entries must be re-included explicitly too, or git's
+# "cannot re-include a file if a parent directory is excluded" rule blocks the
+# leaf-level negation below.
+!editor.pdfjs/res/dist/pdfjs/
+!editor.pdfjs/res/dist/pdfjs/web/
+!editor.pdfjs/res/dist/pdfjs/web/**
+!editor.pdfjs/res/dist/pdf_viewer.css
+# editor.bnote/res/dist/*.woff(2) are font files, manually verified to not be
+# reproducible webpack output; keep tracked.
+!editor.bnote/res/dist/*.woff
+!editor.bnote/res/dist/*.woff2
+
 .nx/
