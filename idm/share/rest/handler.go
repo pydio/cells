@@ -87,6 +87,15 @@ func (h *SharesHandler) IdmUserFromClaims(ctx context.Context) (*idm.User, error
 	return u, nil
 }
 
+// isSharedProfileUser reports whether the current caller authenticates with profile "shared":
+// public/password-protected link visitors (hidden users) and external users invited to a cell.
+// These accounts must never be allowed to mint new shares (PutCell / PutShareLink): the only
+// pre-existing guard was a UI-only action ACL that the handlers never read.
+func isSharedProfileUser(ctx context.Context) bool {
+	claims, ok := claim.FromContext(ctx)
+	return ok && claims.Profile == common.PydioProfileShared
+}
+
 // PutCell creates or updates a shared room (a.k.a a Cell) via REST API.
 func (h *SharesHandler) PutCell(req *restful.Request, rsp *restful.Response) error {
 
@@ -96,6 +105,11 @@ func (h *SharesHandler) PutCell(req *restful.Request, rsp *restful.Response) err
 		return err
 	}
 	log.Logger(ctx).Debug("Received Share.Cell API request", zap.Any("input", &shareRequest))
+
+	if isSharedProfileUser(ctx) {
+		return errors.WithStack(errors.ShareVisitorForbidden)
+	}
+
 	ownerUser, er := h.IdmUserFromClaims(ctx)
 	if er != nil {
 		return er
@@ -210,6 +224,12 @@ func (h *SharesHandler) ReadableLinkById(ctx context.Context, id string) (*rest.
 	if err != nil {
 		return nil, err
 	}
+	// A link visitor (profile "shared") must not read the share record of the link it came through:
+	// only the owner's share dialog calls this endpoint. The visitor otherwise holds READ via its own
+	// "subject:<hidden user>" policy, so this check must run before the generic policy match below.
+	if claims, ok := claim.FromContext(ctx); ok && claims.Profile == common.PydioProfileShared && claims.Subject == output.UserUuid {
+		return nil, errors.WithStack(errors.WorkspaceNotFound)
+	}
 	if !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_READ) {
 		// WRITE implies READ (link policies give admins WRITE only), unless READ is explicitly denied
 		readDenied := slices.ContainsFunc(output.Policies, func(p *service2.ResourcePolicy) bool {
@@ -282,13 +302,17 @@ func (h *SharesHandler) UpdateSharePolicies(req *restful.Request, rsp *restful.R
 	response := &rest.UpdateSharePoliciesResponse{
 		Success:                 true,
 		Policies:                resp.Workspace.Policies,
-		PoliciesContextEditable: resp.Workspace.PoliciesContextEditable,
+		PoliciesContextEditable: h.IsContextEditable(ctx, ws.UUID, ws.Policies),
 	}
 	return rsp.WriteEntity(response)
 
 }
 
 func (h *SharesHandler) PutOrUpdateShareLink(ctx context.Context, link *rest.ShareLink, linkOptions share.LinkOptioner) (*rest.ShareLink, error) {
+
+	if isSharedProfileUser(ctx) {
+		return nil, errors.WithStack(errors.ShareVisitorForbidden)
+	}
 
 	if err := h.docStoreStatus(ctx); err != nil {
 		return nil, err
