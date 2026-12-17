@@ -106,8 +106,14 @@ func (h *HandlerRead) GetObject(ctx context.Context, node *tree.Node, requestDat
 
 	if doc, linkData = h.sharedLinkWithDownloadLimit(context.WithoutCancel(ctx)); doc != nil && linkData != nil {
 		// Check download limit!
-		if linkData.DownloadCount >= linkData.DownloadLimit {
+		if linkData.DownloadLimit > 0 && linkData.DownloadCount >= linkData.DownloadLimit {
 			return nil, errors.WithMessage(errors.StatusForbidden, "You are not allowed to download this document")
+		}
+		// Preview-only link: the hidden share-link visitor must not read the raw object at all.
+		// This only gates requests made as the Public hidden user (see sharedLinkWithDownloadLimit),
+		// not internal preview/thumbnail generation, which runs under a different, non-public identity.
+		if linkData.DownloadDisabled {
+			return nil, errors.WithMessage(errors.StatusForbidden, "Download is disabled for this document")
 		}
 	}
 
@@ -154,7 +160,8 @@ func (h *HandlerRead) GetObject(ctx context.Context, node *tree.Node, requestDat
 
 }
 
-// sharedLinkWithDownloadLimit searches corresponding link and update download number, only in the case of a "Public" user (hidden)
+// sharedLinkWithDownloadLimit searches corresponding link and returns its record whenever it has a
+// download limit or download is disabled, only in the case of a "Public" user (hidden)
 func (h *HandlerRead) sharedLinkWithDownloadLimit(ctx context.Context) (doc *docstore.Document, linkData *docstore.ShareDocument) {
 
 	claims, ok := claim.FromContext(ctx)
@@ -191,7 +198,7 @@ func (h *HandlerRead) sharedLinkWithDownloadLimit(ctx context.Context) (doc *doc
 
 	if doc != nil {
 		var data *docstore.ShareDocument
-		if e2 := json.Unmarshal([]byte(doc.Data), &data); e2 == nil && data.DownloadLimit > 0 {
+		if e2 := json.Unmarshal([]byte(doc.Data), &data); e2 == nil && (data.DownloadLimit > 0 || data.DownloadDisabled) {
 			linkData = data
 		}
 	}

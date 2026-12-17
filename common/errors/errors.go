@@ -100,6 +100,7 @@ var (
 	ShareNotEditable               = RegisterBaseSentinel(SharePermissionsForbidden, "share not editable")
 	ShareLinkNotEditable           = RegisterBaseSentinel(ShareNotEditable, "you are not allowed to edit this link")
 	ShareCellNotEditable           = RegisterBaseSentinel(ShareNotEditable, "you are not allowed to edit this cell")
+	ShareVisitorForbidden          = RegisterBaseSentinel(SharePermissionsForbidden, "visitors and external users cannot create shares")
 
 	DAO            = RegisterBaseSentinel(StatusInternalServerError, "dao")
 	ResolveError   = RegisterBaseSentinel(DAO, "dao resolution failed")
