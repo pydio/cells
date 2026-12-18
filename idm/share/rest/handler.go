@@ -282,7 +282,7 @@ func (h *SharesHandler) UpdateSharePolicies(req *restful.Request, rsp *restful.R
 	response := &rest.UpdateSharePoliciesResponse{
 		Success:                 true,
 		Policies:                resp.Workspace.Policies,
-		PoliciesContextEditable: h.IsContextEditable(ctx, ws.UUID, ws.Policies),
+		PoliciesContextEditable: h.IsContextEditable(ctx, resp.Workspace.UUID, resp.Workspace.Policies),
 	}
 	return rsp.WriteEntity(response)
 
