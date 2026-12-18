@@ -210,9 +210,6 @@ func (h *SharesHandler) ReadableLinkById(ctx context.Context, id string) (*rest.
 	if err != nil {
 		return nil, err
 	}
-	if allowed, e := h.sc.IsShareActionAllowed(ctx, "share-edit-shared", []string{permissions.FrontWsScopeAll, permissions.FrontWsScopeShared}); e == nil && !allowed {
-		return nil, errors.WithStack(errors.WorkspaceNotFound)
-	}
 	if !h.MatchPolicies(ctx, id, output.Policies, service2.ResourcePolicyAction_READ) {
 		// WRITE implies READ (link policies give admins WRITE only), unless READ is explicitly denied
 		readDenied := slices.ContainsFunc(output.Policies, func(p *service2.ResourcePolicy) bool {
@@ -285,7 +282,7 @@ func (h *SharesHandler) UpdateSharePolicies(req *restful.Request, rsp *restful.R
 	response := &rest.UpdateSharePoliciesResponse{
 		Success:                 true,
 		Policies:                resp.Workspace.Policies,
-		PoliciesContextEditable: h.IsContextEditable(ctx, ws.UUID, ws.Policies),
+		PoliciesContextEditable: resp.Workspace.PoliciesContextEditable,
 	}
 	return rsp.WriteEntity(response)
 
