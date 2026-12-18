@@ -149,8 +149,6 @@ func (sc *Client) DefaultOptions(ctx context.Context) PluginOptions {
 		enableFolderInternal:    configParams.Val("ENABLE_FOLDER_INTERNAL_SHARING").Default(true).Bool(),
 		ShareForcePassword:      configParams.Val("SHARE_FORCE_PASSWORD").Default(false).Bool(),
 		CellsMaxExpiration:      configParams.Val("CELLS_MAX_EXPIRATION").Default(-1).Int(),
-		// TODO use default profiles to restric cells share for externalk users
-		// GlobalShareAllowed:       configParams.Val("GLOBAL_SHARE_ALLOWED").Default(true).Bool(),
 	}
 	return options
 }
@@ -191,7 +189,6 @@ func isActionAllowedFromScopes(actionValues kv.Values, scopes []string) bool {
 // the current caller's merged roles, at any of the given scopes. actionName matches the <action
 // name="..."> ids in frontend/assets/action.share/manifest.xml ("share", "share-edit-shared").
 // Exported so idm/share/rest handlers can reuse the same role-ACL check for non-creation endpoints
-// (e.g. denying a link visitor from reading its own share's management record).
 func (sc *Client) IsShareActionAllowed(ctx context.Context, actionName string, scopes []string) (bool, error) {
 	fv, e := sc.frontValues(ctx)
 	if e != nil {
