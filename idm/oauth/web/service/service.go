@@ -30,13 +30,10 @@ import (
 
 	"github.com/ory/fosite"
 	"github.com/ory/hydra/v2/oauth2"
-	"github.com/rs/cors"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
-
 	"github.com/pydio/cells/v5/common"
 	"github.com/pydio/cells/v5/common/config"
 	"github.com/pydio/cells/v5/common/config/routing"
+	"github.com/pydio/cells/v5/common/crypto"
 	"github.com/pydio/cells/v5/common/errors"
 	"github.com/pydio/cells/v5/common/middleware"
 	"github.com/pydio/cells/v5/common/runtime"
@@ -44,7 +41,82 @@ import (
 	"github.com/pydio/cells/v5/common/service"
 	"github.com/pydio/cells/v5/common/telemetry/log"
 	"github.com/pydio/cells/v5/idm/oauth"
+	"github.com/rs/cors"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
+
+func initializeOAuthConfig(ctx context.Context) error {
+	settings := config.Get(ctx, "services", common.ServiceWebNamespace_+common.ServiceOAuth)
+	secret := settings.Val("secret").String()
+	if secret == "" {
+		generated, err := crypto.RandomBytes(32)
+		if err != nil {
+			return fmt.Errorf("could not generate OAuth secret: %w", err)
+		}
+		// Preserve all 256 bits of entropy in a config-safe string.
+		secret = base64.RawURLEncoding.EncodeToString(generated)
+	}
+	if err := config.Get(ctx, "services", common.ServiceWebNamespace_+common.ServiceOAuth).Set(map[string]any{
+		"secret": secret,
+		"connectors": []any{
+			map[string]any{
+				"type": "pydio",
+				"id":   "pydio",
+				"name": "Pydio Cells",
+			},
+		},
+		"cors": map[string]any{
+			"public": map[string]any{
+				"allowedOrigins": "*",
+			},
+		},
+		"staticClients": []any{
+			map[string]any{
+				"client_id":                         config.DefaultOAuthClientID,
+				"client_name":                       "CellsFrontend Application",
+				"revokeRefreshTokenAfterInactivity": "2h",
+				"grant_types":                       []any{"authorization_code", "refresh_token"},
+				"redirect_uris":                     []any{"#default_bind#/auth/callback"},
+				"post_logout_redirect_uris":         []any{"#default_bind#/auth/logout"},
+				"response_types":                    []any{"code", "token", "id_token"},
+				"scope":                             "openid email profile pydio offline",
+			},
+			map[string]any{
+				"client_id":      "cells-sync",
+				"client_name":    "CellsSync Application",
+				"grant_types":    []any{"authorization_code", "refresh_token"},
+				"redirect_uris":  []any{"http://localhost:3000/servers/callback", "http://localhost:[3636-3666]/servers/callback"},
+				"response_types": []any{"code", "token", "id_token"},
+				"scope":          "openid email profile pydio offline",
+			},
+			map[string]any{
+				"client_id":      "cells-client",
+				"client_name":    "Cells Client CLI Tool",
+				"grant_types":    []any{"authorization_code", "refresh_token"},
+				"redirect_uris":  []any{"http://localhost:3000/servers/callback", "#binds...#/oauth2/oob"},
+				"response_types": []any{"code", "token", "id_token"},
+				"scope":          "openid email profile pydio offline",
+			},
+			map[string]any{
+				"client_id":      "cells-mobile",
+				"client_name":    "Mobile Applications",
+				"grant_types":    []any{"authorization_code", "refresh_token"},
+				"redirect_uris":  []any{"cellsauth://callback"},
+				"response_types": []any{"code", "token", "id_token"},
+				"scope":          "openid email profile pydio offline",
+			},
+		},
+	}); err != nil {
+		return err
+	}
+
+	if err := config.Save(ctx, common.PydioSystemUsername, "Oauth initialised"); err != nil {
+		return fmt.Errorf("could not save config migrations %v", err)
+	}
+
+	return nil
+}
 
 func init() {
 
@@ -60,68 +132,7 @@ func init() {
 			service.Description("OAuth Provider"),
 			service.Migrations([]*service.Migration{{
 				TargetVersion: service.FirstRun(),
-				Up: func(ctx context.Context) error {
-					log.Logger(ctx).Warn("Initializing pydio.web.oauth configuration; existing OAuth configuration, including secret, will be replaced")
-					if err := config.Get(ctx, "services", common.ServiceWebNamespace_+common.ServiceOAuth).Set(map[string]any{
-						"secret": "a-very-insecure-secret-for-checking-out-the-demo",
-						"connectors": []any{
-							map[string]any{
-								"type": "pydio",
-								"id":   "pydio",
-								"name": "Pydio Cells",
-							},
-						},
-						"cors": map[string]any{
-							"public": map[string]any{
-								"allowedOrigins": "*",
-							},
-						},
-						"staticClients": []any{
-							map[string]any{
-								"client_id":                         config.DefaultOAuthClientID,
-								"client_name":                       "CellsFrontend Application",
-								"revokeRefreshTokenAfterInactivity": "2h",
-								"grant_types":                       []any{"authorization_code", "refresh_token"},
-								"redirect_uris":                     []any{"#default_bind#/auth/callback"},
-								"post_logout_redirect_uris":         []any{"#default_bind#/auth/logout"},
-								"response_types":                    []any{"code", "token", "id_token"},
-								"scope":                             "openid email profile pydio offline",
-							},
-							map[string]any{
-								"client_id":      "cells-sync",
-								"client_name":    "CellsSync Application",
-								"grant_types":    []any{"authorization_code", "refresh_token"},
-								"redirect_uris":  []any{"http://localhost:3000/servers/callback", "http://localhost:[3636-3666]/servers/callback"},
-								"response_types": []any{"code", "token", "id_token"},
-								"scope":          "openid email profile pydio offline",
-							},
-							map[string]any{
-								"client_id":      "cells-client",
-								"client_name":    "Cells Client CLI Tool",
-								"grant_types":    []any{"authorization_code", "refresh_token"},
-								"redirect_uris":  []any{"http://localhost:3000/servers/callback", "#binds...#/oauth2/oob"},
-								"response_types": []any{"code", "token", "id_token"},
-								"scope":          "openid email profile pydio offline",
-							},
-							map[string]any{
-								"client_id":      "cells-mobile",
-								"client_name":    "Mobile Applications",
-								"grant_types":    []any{"authorization_code", "refresh_token"},
-								"redirect_uris":  []any{"cellsauth://callback"},
-								"response_types": []any{"code", "token", "id_token"},
-								"scope":          "openid email profile pydio offline",
-							},
-						},
-					}); err != nil {
-						return err
-					}
-
-					if err := config.Save(ctx, common.PydioSystemUsername, "Oauth initialised"); err != nil {
-						return fmt.Errorf("could not save config migrations %v", err)
-					}
-
-					return nil
-				},
+				Up:            initializeOAuthConfig,
 			}}),
 			service.WithStorageDrivers(oauth.RegistryDrivers),
 			service.WithHTTPOptions(func(ctx context.Context, serveMux routing.RouteRegistrar, o *service.ServiceOptions) error {
