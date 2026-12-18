@@ -57,6 +57,9 @@ func (sc *Client) CheckLinkOptionsAgainstConfigs(ctx context.Context, link *rest
 	}
 	options := sc.DefaultOptions(ctx)
 	checkScopes := permissions.FrontValuesScopesFromWorkspaceRelativePaths(wss)
+	if allowed, e := sc.IsShareActionAllowed(ctx, "share", checkScopes); e == nil && !allowed {
+		return options, errors.WithStack(errors.ShareActionForbidden)
+	}
 	options = sc.filterOptionsFromScopes(options, contextParams, checkScopes)
 
 	if files && !options.enableFilePublicLinks {
@@ -90,6 +93,9 @@ func (sc *Client) CheckCellOptionsAgainstConfigs(ctx context.Context, cell *rest
 		return e
 	}
 	options := sc.DefaultOptions(ctx)
+	if allowed, e := sc.IsShareActionAllowed(ctx, "share", []string{permissions.FrontWsScopeAll}); e == nil && !allowed {
+		return errors.WithStack(errors.ShareActionForbidden)
+	}
 	aclWss := acl.GetWorkspaces()
 	return router.WrapCallback(func(inputFilter nodes.FilterFunc, outputFilter nodes.FilterFunc) error {
 		for _, n := range cell.RootNodes {
@@ -147,7 +153,9 @@ func (sc *Client) DefaultOptions(ctx context.Context) PluginOptions {
 	return options
 }
 
-func (sc *Client) aclParams(ctx context.Context) (kv.Values, error) {
+// frontValues loads and flattens the current caller's front ACLs (frontend actions AND parameters,
+// across every assigned role) once per call.
+func (sc *Client) frontValues(ctx context.Context) (kv.Values, error) {
 	acl, e := permissions.AccessListFromContextClaims(ctx)
 	if e != nil {
 		return nil, e
@@ -155,7 +163,38 @@ func (sc *Client) aclParams(ctx context.Context) (kv.Values, error) {
 	if er := permissions.AccessListLoadFrontValues(ctx, acl); er != nil {
 		return nil, er
 	}
-	return acl.FlattenedFrontValues().Val("parameters", "action.share"), nil
+	return acl.FlattenedFrontValues(), nil
+}
+
+func (sc *Client) aclParams(ctx context.Context) (kv.Values, error) {
+	fv, e := sc.frontValues(ctx)
+	if e != nil {
+		return nil, e
+	}
+	return fv.Val("parameters", "action.share"), nil
+}
+
+// isActionAllowedFromScopes applies the exact same "last scope wins, default true" resolution as
+// common/service/frontend/plugin.go's FilterActions, so a role ACL that hides a button in the UI
+// also blocks the matching REST call.
+func isActionAllowedFromScopes(actionValues kv.Values, scopes []string) bool {
+	allowed := true
+	for _, scope := range scopes {
+		allowed = actionValues.Val(scope).Default(allowed).Bool()
+	}
+	return allowed
+}
+
+// IsShareActionAllowed reports whether the "share" (or "share-edit-shared") action is enabled for
+// the current caller's merged roles, at any of the given scopes. actionName matches the <action
+// name="..."> ids in frontend/assets/action.share/manifest.xml ("share", "share-edit-shared").
+// Exported so idm/share/rest handlers can reuse the same role-ACL check for non-creation endpoints
+func (sc *Client) IsShareActionAllowed(ctx context.Context, actionName string, scopes []string) (bool, error) {
+	fv, e := sc.frontValues(ctx)
+	if e != nil {
+		return false, e
+	}
+	return isActionAllowedFromScopes(fv.Val("actions", "action.share", actionName), scopes), nil
 }
 
 func (sc *Client) filterOptionsFromScopes(options PluginOptions, contextParams kv.Values, scopes []string) PluginOptions {

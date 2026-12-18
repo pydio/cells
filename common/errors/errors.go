@@ -90,6 +90,7 @@ var (
 	ShareFolderCellsForbidden      = RegisterBaseSentinel(SharePermissionsForbidden, "share folder as cells not allowed")
 	ShareFileLinkForbidden         = RegisterBaseSentinel(SharePermissionsForbidden, "share file as link not allowed")
 	ShareFolderLinkForbidden       = RegisterBaseSentinel(SharePermissionsForbidden, "share folder as link not allowed")
+	ShareActionForbidden           = RegisterBaseSentinel(SharePermissionsForbidden, "share action not allowed for this role")
 	ShareCellMaxExpirationRequired = RegisterBaseSentinel(SharePermissionsForbidden, "share cell max expiration required")
 	ShareLinkMaxExpirationRequired = RegisterBaseSentinel(SharePermissionsForbidden, "share link max expiration required")
 	ShareLinkMaxDownloadRequired   = RegisterBaseSentinel(SharePermissionsForbidden, "share link max download required")
