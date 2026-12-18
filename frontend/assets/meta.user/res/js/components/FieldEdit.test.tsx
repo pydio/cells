@@ -1094,6 +1094,60 @@ describe('FieldEdit Component', () => {
             expect(container.firstChild).toBeInTheDocument();
         });
 
+        it('does not keep a previous record\'s text value when the field becomes unset (right-drawer "ghosting" regression)', () => {
+            // Simulates switching the selected file/record in the right
+            // drawer: the same FieldEdit instance stays mounted (same
+            // underlying <input> DOM node), only the context's formState
+            // changes as MetadataContextProvider resets it for the newly
+            // selected node. A node with no value for this field must show
+            // an EMPTY input, never the previously-selected node's text.
+            const contextWithValue = createContext({
+                state: {
+                    formState: new Map([['docTitle', 'Test Title']]),
+                    saving: false,
+                    shouldSave: false,
+                    errors: {},
+                },
+            });
+
+            const { rerender } = renderWithMantine(
+                <FieldEdit
+                    context={contextWithValue}
+                    name="docTitle"
+                    meta={createMeta({ type: 'text', label: 'Short Text' })}
+                    value="Test Title"
+                    updateValue={vi.fn()}
+                />,
+            );
+
+            expect(screen.getByRole('textbox')).toHaveValue('Test Title');
+
+            // Switch to a different node/record that has no value at all
+            // for this field (formState has no 'docTitle' entry).
+            const contextWithoutValue = createContext({
+                state: {
+                    formState: new Map(),
+                    saving: false,
+                    shouldSave: false,
+                    errors: {},
+                },
+            });
+
+            rerender(
+                <MantineProvider>
+                    <FieldEdit
+                        context={contextWithoutValue}
+                        name="docTitle"
+                        meta={createMeta({ type: 'text', label: 'Short Text' })}
+                        value={undefined}
+                        updateValue={vi.fn()}
+                    />
+                </MantineProvider>,
+            );
+
+            expect(screen.getByRole('textbox')).toHaveValue('');
+        });
+
         it('handles empty string value in tag_cloud field', async () => {
             const context = createContext({
                 state: {

@@ -186,9 +186,22 @@ const FieldEditInternal: React.FC<FieldEditInternalProps> = ({
         case 'boolean':
             return <SwitchInput {...baseProps} />;
         case 'url':
-            return <URLInput {...baseProps} />;
+            // NOTE: value must default to '' (never undefined/null) here.
+            // Mantine's underlying <input> is only "controlled" while it
+            // keeps receiving a string value; once a previously-set field's
+            // value prop becomes undefined (switching to a node/record with
+            // no value for this field), React stops syncing the DOM input
+            // and the browser keeps showing the last real value it painted
+            // ("ghosting" a previous record's value). See the same fix
+            // already applied below for auto_complete/tag_cloud/tags.
+            return <URLInput {...baseProps} value={value || ''} />;
         default:
-            return <TextInput {...baseProps} subType={type} />;
+            // NOTE: see the 'url' case above for why the explicit `|| ''`
+            // fallback is required instead of passing the raw (possibly
+            // undefined) `value` through via {...baseProps}.
+            return (
+                <TextInput {...baseProps} subType={type} value={value || ''} />
+            );
     }
 };
 
