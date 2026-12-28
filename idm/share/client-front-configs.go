@@ -42,6 +42,7 @@ type PluginOptions struct {
 	HashMinLength           int
 	HashEditable            bool
 	ShareForcePassword      bool
+	CanShare                bool
 	enableFilePublicLinks   bool
 	enableFileInternal      bool
 	enableFolderPublicLinks bool
@@ -57,11 +58,14 @@ func (sc *Client) CheckLinkOptionsAgainstConfigs(ctx context.Context, link *rest
 	}
 	options := sc.DefaultOptions(ctx)
 	checkScopes := permissions.FrontValuesScopesFromWorkspaceRelativePaths(wss)
-	if allowed, e := sc.IsShareActionAllowed(ctx, "share", checkScopes); e == nil && !allowed {
-		return options, errors.WithStack(errors.ShareActionForbidden)
+	if allowed, e := sc.IsShareActionAllowed(ctx, "share", checkScopes); e == nil {
+		options.CanShare = allowed
 	}
 	options = sc.filterOptionsFromScopes(options, contextParams, checkScopes)
 
+	if !options.CanShare {
+		return options, errors.WithStack(errors.ShareActionForbidden)
+	}
 	if files && !options.enableFilePublicLinks {
 		return options, errors.WithStack(errors.ShareFileLinkForbidden)
 	}
@@ -93,7 +97,10 @@ func (sc *Client) CheckCellOptionsAgainstConfigs(ctx context.Context, cell *rest
 		return e
 	}
 	options := sc.DefaultOptions(ctx)
-	if allowed, e := sc.IsShareActionAllowed(ctx, "share", []string{permissions.FrontWsScopeAll}); e == nil && !allowed {
+	if allowed, e := sc.IsShareActionAllowed(ctx, "share", []string{permissions.FrontWsScopeAll}); e == nil {
+		options.CanShare = allowed
+	}
+	if !options.CanShare {
 		return errors.WithStack(errors.ShareActionForbidden)
 	}
 	aclWss := acl.GetWorkspaces()
@@ -149,6 +156,7 @@ func (sc *Client) DefaultOptions(ctx context.Context) PluginOptions {
 		enableFolderInternal:    configParams.Val("ENABLE_FOLDER_INTERNAL_SHARING").Default(true).Bool(),
 		ShareForcePassword:      configParams.Val("SHARE_FORCE_PASSWORD").Default(false).Bool(),
 		CellsMaxExpiration:      configParams.Val("CELLS_MAX_EXPIRATION").Default(-1).Int(),
+		CanShare:                true,
 	}
 	return options
 }
