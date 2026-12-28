@@ -23,20 +23,15 @@ package common
 import "strings"
 
 // DataSourceUuidPrefix is the synthetic uuid prefix used internally to designate the root
-// node of a datasource (e.g. "DATASOURCE:personal"). It is never a legitimate value for a
-// client-supplied ResourceUuid on a create/put request.
+// node of a datasource (e.g. "DATASOURCE:personal").
 const DataSourceUuidPrefix = "DATASOURCE:"
 
-// reservedNodeUuids lists well-known, non-datasource uuids that a client must never be able
-// to claim for a node it creates.
 var reservedNodeUuids = map[string]bool{
 	"ROOT_GROUP": true,
 }
 
 // IsReservedNodeUuid reports whether id is a reserved/well-known uuid (a datasource root alias
-// such as "DATASOURCE:personal", or another well-known identifier such as "ROOT_GROUP") that
-// must never be accepted as a client-supplied ResourceUuid when creating a node. Honoring such
-// an id would let an unprivileged client bind its own node to that reserved identity.
+// such as "DATASOURCE:personal"
 func IsReservedNodeUuid(id string) bool {
 	if id == "" {
 		return false
