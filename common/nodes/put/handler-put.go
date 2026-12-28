@@ -424,6 +424,9 @@ func (m *Handler) getOrCreatePutNode(ctx context.Context, nodePath string, reque
 
 	// Uuid is passed for input node - double check that it does not already exist!
 	if id := requestData.InputResourceUuid(); id != "" {
+		if common.IsReservedNodeUuid(id) {
+			return nil, nil, errors.WithStack(errors.StatusForbidden)
+		}
 		if _, er := treeReader.ReadNode(ctx, &tree.ReadNodeRequest{Node: &tree.Node{Uuid: id}, StatFlags: []uint32{tree.StatFlagNone}}); er == nil {
 			return nil, nil, errors.WithStack(errors.NodeIndexConflict)
 		}
