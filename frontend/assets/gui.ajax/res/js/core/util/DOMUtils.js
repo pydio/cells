@@ -87,4 +87,43 @@ export default class DOMUtils {
             console.warn("Could not select text in node: Unsupported browser.");
         }
     }
+
+    /**
+     * Copy text to clipboard, falling back to execCommand on older browsers / insecure contexts
+     * @param text string
+     * @return Promise resolved on success, rejected if nothing reached the clipboard
+     */
+    static copyToClipboard(text) {
+        const fallback = () => DOMUtils.fallbackCopy(text) ? Promise.resolve() : Promise.reject(new Error('Copy to clipboard failed'));
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).catch(err => {
+                console.warn('Clipboard API failed, falling back', err);
+                return fallback();
+            });
+        }
+        return fallback();
+    }
+
+    /**
+     * Hidden textarea + execCommand('copy')
+     * @param text string
+     * @return boolean true if the browser reports the copy succeeded
+     */
+    static fallbackCopy(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'absolute';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.select();
+        let ok = false;
+        try {
+            ok = document.execCommand('copy');
+        } catch (err) {
+            console.error('Fallback copy failed', err);
+        }
+        document.body.removeChild(textarea);
+        return ok;
+    }
 }

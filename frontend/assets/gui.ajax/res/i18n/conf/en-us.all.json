@@ -98,6 +98,12 @@
   "Enable the small tour triggered at first visit": {
     "other": "Enable the small tour triggered at first visit"
   },
+  "Permanent Links Segment": {
+    "other": "Permanent Links Segment"
+  },
+  "URL segment used for permanent links to files and folders (https://server/segment/uuid). Leave empty to disable permanent links and the Copy Link action.": {
+    "other": "URL segment used for permanent links to files and folders (https://server/segment/uuid). Leave empty to disable permanent links and the Copy Link action."
+  },
   "Fetch Window (no repeat)": {
     "other": "Fetch Window (no repeat)"
   },

@@ -40,6 +40,7 @@ import MessageBar from './modal/MessageBar'
 import AbstractDialogModifier from './modal/AbstractDialogModifier'
 import Loader from './Loader'
 import Router from './router/Router'
+import {getNodeLinkSegment} from './router/NodeRouter'
 import NetworkLoader from './modal/NetworkLoader'
 import HiddenDownloadForm from './HiddenDownloadForm'
 
@@ -60,6 +61,7 @@ import M3Tooltip from '@mui/material/Tooltip'
 import './modal/popoverFix'
 
 export {
+    getNodeLinkSegment,
     Builder,
     TemplateBuilder,
     AsyncComponent,

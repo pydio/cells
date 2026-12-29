@@ -2501,6 +2501,18 @@
   "action.goto.label": {
     "other": "Go To Folder"
   },
+  "action.copy_node_link.label": {
+    "other": "Copy Link"
+  },
+  "action.copy_node_link.title": {
+    "other": "Copy a permanent link to this item"
+  },
+  "action.copy_node_link.copied": {
+    "other": "Link copied to clipboard"
+  },
+  "action.copy_node_link.failed": {
+    "other": "Could not copy to clipboard, here is the link:"
+  },
   "action.copymove.recent": {
     "other": "Recent Locations"
   },

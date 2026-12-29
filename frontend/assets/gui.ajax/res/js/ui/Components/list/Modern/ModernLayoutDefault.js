@@ -22,11 +22,13 @@ import React, {useRef, useEffect, useCallback} from "react";
 import {ModernListEntry} from "./ModernListEntry";
 import CustomDragLayer from "./CustomDragLayer";
 import {useFocusOnClick} from "./useFocusOnClick";
+import {useScrollToSelection} from "./useScrollToSelection";
 
 const ModernLayoutDefault = ({pydio, items, handleKeyDown, handleItemClick, handleItemDoubleClick, entryRenderIcon, entryRenderFirstLine, entryRenderSecondLine, entryRenderActions, selection, setItemsPerRow}) => {
 
     const ref = useRef()
     useFocusOnClick(ref)
+    useScrollToSelection(ref, selection, items)
 
     const update = useCallback(() => {
         const container = ref.current;

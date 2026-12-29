@@ -28,6 +28,7 @@ import MainRouter from './MainRouter';
 import HomepageRouter from './HomepageRouter';
 import WorkspaceRouter from './WorkspaceRouter';
 import PathRouter from './PathRouter';
+import NodeRouter, {getNodeLinkSegment} from './NodeRouter';
 import {OAuthLoginRouter, OAuthOOBRouter, OAuthFallbacksRouter} from './OAuthRouter';
 import LoginRouter from './LoginRouter';
 import LoginCallbackRouter from './LoginCallbackRouter';
@@ -35,6 +36,7 @@ import LogoutRouter from './LogoutRouter';
 import LogoutCallbackRouter from './LogoutCallbackRouter';
 
 function getRoutes(pydio){
+    const nodeLinkSegment = getNodeLinkSegment(pydio);
     return (
         <Switch>
             <Route path="/login">
@@ -50,6 +52,7 @@ function getRoutes(pydio){
             </Route>
             <Route path="/" component={MainRouter(pydio)}>
                 <IndexRoute component={HomepageRouter(pydio)}/>
+                {nodeLinkSegment && <Route path={nodeLinkSegment + "/:uuid"} component={NodeRouter(pydio)}/>}
                 <Route path=":workspaceId" component={WorkspaceRouter(pydio)}>
                     <IndexRoute component={PathRouter(pydio)}/>
                     <Route path="*" component={PathRouter(pydio)}/>

@@ -33,10 +33,10 @@ import downloadAll from './downloadAll'
 import emptyRecycle from './emptyRecycle'
 import restore from './restore'
 import openInEditor from './openInEditor'
-import ajxpLink from './ajxpLink'
 import openOtherEditorPicker from './openOtherEditorPicker'
 import lock from './lock'
 import goTo from './goto'
+import copyNodeLink from './copyNodeLink'
 
 const Callbacks = {
     ls                      : ls(pydio),
@@ -55,10 +55,10 @@ const Callbacks = {
     emptyRecycle            : emptyRecycle(pydio),
     restore                 : restore(pydio),
     openInEditor            : openInEditor(pydio),
-    ajxpLink                : ajxpLink(pydio),
     openOtherEditorPicker   : openOtherEditorPicker(pydio),
     lock                    : lock(pydio),
-    goTo                    : goTo(pydio)
+    goTo                    : goTo(pydio),
+    copyNodeLink            : copyNodeLink(pydio)
 };
 
 export {Callbacks as default}

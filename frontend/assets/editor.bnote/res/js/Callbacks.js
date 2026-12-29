@@ -22,42 +22,8 @@ import Pydio from 'pydio'
 const {PromptValidators} = Pydio.requireLib('boot')
 import {NodeServiceApiFactory} from "./hooks/NodeServiceApiFactory";
 import LangUtils from 'pydio/util/lang'
+import DOMUtils from 'pydio/util/dom'
 import {saveMeta} from "./hooks/saveMeta";
-
-async function copyToClipboard(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        // modern asynchronous API
-        try {
-            await navigator.clipboard.writeText(text);
-            //console.log('Copied via Clipboard API');
-        } catch (err) {
-            console.warn('Clipboard API failed, falling back', err);
-            fallbackCopy(text);
-        }
-    } else {
-        // older browsers
-        fallbackCopy(text);
-    }
-}
-
-function fallbackCopy(text) {
-    // Create a hidden textarea, paste the text into it, select it, and execCommand
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    // Prevent scrolling to bottom
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'absolute';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    try {
-        document.execCommand('copy');
-        console.log('Copied via execCommand fallback');
-    } catch (err) {
-        console.error('Fallback copy failed', err);
-    }
-    document.body.removeChild(textarea);
-}
 
 export const Callbacks = {
 
@@ -134,7 +100,7 @@ export const Callbacks = {
         if(!nodes.length) {
             return
         }
-        copyToClipboard('node://' + nodes[0].getMetadata().get('uuid')).catch(e =>{
+        DOMUtils.copyToClipboard('node://' + nodes[0].getMetadata().get('uuid')).catch(e =>{
             console.log(e)
         })
     }
